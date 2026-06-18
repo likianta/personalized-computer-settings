@@ -10,9 +10,11 @@ alias:
   py312: <home>/apps/python/3.12/python.exe
   py313: <home>/apps/python/3.13/python.exe
   py314: <home>/apps/python/3.14/python.exe
-  # uvr: uv run --no-sync --frozen --all-groups
-  # uvs: uv sync --no-install-project --all-groups
-  # uvx: uv run --no-sync --frozen --all-groups python
+  strun: .venv/Scripts/streamlit run --browser.gatherUsageStats false --runner.magicEnabled false --server.headless true --server.port
+  uvm: uv run --no-sync --frozen python -m
+  uvr: uv run --no-sync --frozen
+  uvs: uv sync --no-install-project
+  uvx: uv run --no-sync --frozen python
   # ---
   ipython: <py> -m IPython
   pip: <py> -m pip
@@ -26,12 +28,12 @@ alias:
   pob: <po> build -f wheel
   poe: <po> env info
   poi: <po> install --no-root
-  pom: <po> run python -m
-  por: <po> run
+  por: <po> run --
   pou: <po> update
-  pox: <po> run python
   # ---
-  strun: <por> -- streamlit run --browser.gatherUsageStats false --runner.magicEnabled false --server.headless true --server.port
+  pom: <por> python -m
+  pox: <por> python
+  strun_old: <por> streamlit run --browser.gatherUsageStats false --runner.magicEnabled false --server.headless true --server.port
 environment:
   ANDROID_HOME: <home>/apps/android/sdk
   ANDROID_SDK_ROOT: <home>/apps/android/sdk
@@ -58,9 +60,11 @@ environment:
     - <home>/apps/scoop/shims
     - <home>/apps/vlang
     - <home>/apps/vscode/bin
-    - bin
     # - C:/Program Files/PowerShell/7
     - C:/Windows/System32/WindowsPowerShell/v1.0
+    - .bin
+    - .venv/Scripts
+    - bin
   PNPM_HOME: <home>/apps/nodejs/pnpm
   PUB_CACHE: <home>/documents/appdata/flutter/pub-cache
   PUB_HOSTED_URL: https://pub.flutter-io.cn
@@ -68,6 +72,7 @@ environment:
     - .
     - src
     - lib
+    - .venv
   PYTHONUTF8: 1
   RUSTUP_HOME: <home>/apps/rust/rustup
 shortcut:

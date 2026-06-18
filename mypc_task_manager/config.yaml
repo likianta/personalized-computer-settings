@@ -38,7 +38,7 @@
   cmd: <strun> 2016 projects/poetry_extensions/help_me_explain_poetry_error.py
   cwd: <likianta>/workspace/dev.master.likianta/mini-toolbox
 - name: rtmp server
-  cmd: 
+  cmd:
     - <pox> projects/rtmp_server/server.py
     - <bore> -p 2014 2014
   cwd: <likianta>/workspace/dev.master.likianta/mini-toolbox
@@ -59,7 +59,7 @@
     - <bore> -p 2192 2192
     - <bore> -p 2193 2193
 - name: temp share anything (localhost)
-  cmd: dufs --allow-upload --allow-search --allow-symlink -p 2019 <likianta>/temp/2026-04
+  cmd: dufs --allow-upload --allow-search --allow-symlink -p 2019 <likianta>/temp/2026-06
 - name: temp share to public
   cmd: <bore> -p 2019 2019
 - name: teslamate

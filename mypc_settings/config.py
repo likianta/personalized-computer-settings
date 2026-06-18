@@ -14,18 +14,26 @@ def load_config(file: str) -> dict:
     global home
     data = _load_config(file)
     home = data['home'] = _determine_home_directory(data)
-    
+
     if 'alias' in data:
         # TODO: sort and deduplicate
         data['alias'] = _reformat_aliases(data['alias'])
     if 'environment' in data:
         data['environment'] = {
-            k: tuple(map(reformat_path, (
-                (v,) if isinstance(v, str) else
-                (str(v),) if isinstance(v, int) else
-                v  # list
-            )))
-            for k, v in data['environment'].items()
+            k: sorted(
+                map(
+                    reformat_path,
+                    (
+                        (v,)
+                        if isinstance(v, str)
+                        else (str(v),)
+                        if isinstance(v, int)
+                        else v  # list
+                    ),
+                ),
+                key=lambda x: (1, x) if re.match(r'[A-Z]:/', x) else (0, x),
+            )
+            for k, v in sorted(data['environment'].items())
         }
     if 'shortcut' in data:
         data['shortcut'] = _reformat_shortcut_paths(data['shortcut'])
@@ -52,9 +60,11 @@ def _determine_home_directory(config: dict) -> str:
         home = x
     else:
         home = (
-            '/Users/Likianta/Desktop' if sys.platform == 'darwin' else
-            '/home/likianta/Desktop' if sys.platform == 'linux' else
-            'C:/Likianta'  # win32
+            '/Users/Likianta/Desktop'
+            if sys.platform == 'darwin'
+            else '/home/likianta/Desktop'
+            if sys.platform == 'linux'
+            else 'C:/Likianta'  # win32
         )
     print(home, ':v2')
     assert home and home != '...' and fs.exist(home)
@@ -65,16 +75,16 @@ def _load_config(file: str) -> dict:
     data = fs.load(file)
     if 'inherit' not in data:
         return data
-    
+
     # resolve inheritance
     x: str = data.pop('inherit')
     assert x != fs.basename(file)
     parent_file = '{}/{}'.format(fs.parent(file), x)
     assert fs.exist(parent_file)
     base = _load_config(parent_file)
-    
+
     # print(base, ':vl')
-    
+
     def inplace_nodes(node: dict, base: dict) -> dict:
         updated_node = {}
         for k, v in tuple(node.items()):
@@ -103,7 +113,7 @@ def _load_config(file: str) -> dict:
             if k not in node:
                 updated_node[k] = v
         return updated_node
-    
+
     data = inplace_nodes(data, base)
     return data
 
@@ -111,7 +121,7 @@ def _load_config(file: str) -> dict:
 def _reformat_aliases(aliases: dict) -> dict:
     def _extend_replacement(item: str) -> str:
         return out[item]
-    
+
     out = {}
     for k, v in aliases.items():
         out[k] = reformat_path(v, custom_replacer=_extend_replacement)
@@ -122,7 +132,7 @@ def _reformat_shortcut_paths(shortcuts: dict) -> dict:
     def _custom(basename: str, item: str) -> str:
         assert item == 'name_as_is'
         return basename
-    
+
     out = {}
     for k, v in shortcuts.items():
         k = reformat_path(k)
@@ -135,12 +145,12 @@ def _reformat_shortcut_paths(shortcuts: dict) -> dict:
 def reformat_path(
     path: str,
     error_scheme: str = 'raise',
-    custom_replacer: t.Optional[t.Callable[[str], str]] = None
+    custom_replacer: t.Optional[t.Callable[[str], str]] = None,
 ) -> str:
     """
     errors: 'raise' or 'as_is'
     """
-    
+
     def _inplace1(m: re.Match) -> str:
         item = m.group(1)
         # print(item, ':v')
@@ -185,13 +195,13 @@ def reformat_path(
                 if custom_replacer and (x := custom_replacer(item)):
                     return x
                 else:
-                    # others ('<date>', '<ver>', '<version>', etc.) are 
-                    # "recursive" patterns, they require "parent_path" to be 
-                    # evaluated first. 
-                    # this function doesn't handle them. turn to `_inplace2()` 
+                    # others ('<date>', '<ver>', '<version>', etc.) are
+                    # "recursive" patterns, they require "parent_path" to be
+                    # evaluated first.
+                    # this function doesn't handle them. turn to `_inplace2()`
                     # laterly.
                     return item
-    
+
     path = re.sub(r'<(\w+)>', _inplace1, path)
 
     _parent = fs.parent(path)  # a dir path
@@ -211,7 +221,7 @@ def reformat_path(
                     return m.group(0)
                 else:
                     raise Exception(item)
-    
+
     return re.sub(r'<(\w+)>', _inplace2, path)
 
 

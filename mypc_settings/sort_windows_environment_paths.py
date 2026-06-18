@@ -1,13 +1,10 @@
 import os
 
-import lk_logger
 from argsense import cli
-
-lk_logger.setup()
 
 
 @cli.cmd()
-def main(key: str = None) -> None:
+def main(key: str | None = None) -> None:
     if key is None:
         origin = input('input paths to be sort: ')
     else:
