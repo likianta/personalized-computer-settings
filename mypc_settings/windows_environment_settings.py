@@ -1,6 +1,7 @@
 import os
 
 from lk_utils import run_cmd_args
+from neoprint import print
 
 
 def update_user_environment(data: dict) -> None:

@@ -16,7 +16,6 @@ alias:
   uvs: uv sync --no-install-project
   uvx: uv run --no-sync --frozen python
   # ---
-  ipython: <py> -m IPython
   pip: <py> -m pip
   pip38: <py38> -m pip
   pip39: <py39> -m pip
@@ -43,6 +42,7 @@ environment:
   HTTPS_PROXY: http://127.0.0.1:7890
   NO_PROXY: localhost,127.0.0.1,192.168.*,::1
   PATH:
+    - <home>/apps/.bin
     - <home>/apps/android/sdk/cmdline-tools/<version>/bin
     - <home>/apps/android/sdk/platform-tools
     - <home>/apps/bore
@@ -60,11 +60,11 @@ environment:
     - <home>/apps/scoop/shims
     - <home>/apps/vlang
     - <home>/apps/vscode/bin
-    # - C:/Program Files/PowerShell/7
-    - C:/Windows/System32/WindowsPowerShell/v1.0
     - .bin
     - .venv/Scripts
     - bin
+    # - C:/Program Files/PowerShell/7
+    - C:/Windows/System32/WindowsPowerShell/v1.0
   PNPM_HOME: <home>/apps/nodejs/pnpm
   PUB_CACHE: <home>/documents/appdata/flutter/pub-cache
   PUB_HOSTED_URL: https://pub.flutter-io.cn
@@ -72,7 +72,7 @@ environment:
     - .
     - src
     - lib
-    - .venv
+    - .venv/Lib/site-packages
   PYTHONUTF8: 1
   RUSTUP_HOME: <home>/apps/rust/rustup
 shortcut:

@@ -5,6 +5,7 @@ import psutil
 import win32con
 import win32gui
 import win32process
+from neoprint import print
 
 lk_logger.setup(quiet=True)
 print(':tvi2', 'reloaded')

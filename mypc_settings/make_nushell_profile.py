@@ -10,6 +10,7 @@ import typing as t
 from lk_utils import fs
 from lk_utils import timestamp
 from lk_utils.textwrap import join
+from neoprint import print
 
 from mypc_settings import load_config
 from mypc_settings import reformat_path

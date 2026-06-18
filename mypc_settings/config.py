@@ -6,6 +6,7 @@ from functools import partial
 
 from lk_utils import fs
 from lk_utils import timestamp
+from neoprint import print
 
 home = ''
 
@@ -20,18 +21,21 @@ def load_config(file: str) -> dict:
         data['alias'] = _reformat_aliases(data['alias'])
     if 'environment' in data:
         data['environment'] = {
-            k: sorted(
-                map(
-                    reformat_path,
-                    (
-                        (v,)
-                        if isinstance(v, str)
-                        else (str(v),)
-                        if isinstance(v, int)
-                        else v  # list
-                    ),
-                ),
-                key=lambda x: (1, x) if re.match(r'[A-Z]:/', x) else (0, x),
+            k: (
+                _sort_path_list(v)
+                if k == 'PATH'
+                else tuple(
+                    map(
+                        reformat_path,
+                        (
+                            (v,)
+                            if isinstance(v, str)
+                            else (str(v),)
+                            if isinstance(v, int)
+                            else v  # list
+                        ),
+                    )
+                )
             )
             for k, v in sorted(data['environment'].items())
         }
@@ -248,3 +252,23 @@ def _find_latest_version(dir: str) -> str:
         case _:
             vers.sort(key=lambda x: tuple(map(int, x.split('.'))))
             return vers[-1]
+
+
+def _sort_path_list(paths: t.List[str]) -> t.List[str]:
+    # assert home
+    # return sorted(
+    #     map(reformat_path, paths),
+    #     key=lambda x: (
+    #         (0, x)
+    #         if x == f'{home}/apps/.bin'
+    #         #   this prevents environment editor appearing plain textbox when
+    #         #   viewing PATH outside.
+    #         else (2, x)
+    #         if re.match(r'[A-Z]:/', x)
+    #         else (1, x)
+    #     ),
+    # )
+    return sorted(
+        map(reformat_path, paths),
+        key=lambda x: (2, x) if re.match(r'[A-Z]:/', x) else (1, x),
+    )
