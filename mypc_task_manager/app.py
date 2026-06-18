@@ -181,7 +181,15 @@ def _inplace_variables(cmd: str) -> str:
                 return 'python'
             case 'strun':
                 return (
-                    'python -m poetry run streamlit run '
+                    'uv run --no-sync --frozen streamlit run '
+                    '--browser.gatherUsageStats false '
+                    '--runner.magicEnabled false '
+                    '--server.headless true '
+                    '--server.port'
+                )
+            case 'strun_old':
+                return (
+                    'poetry run -- streamlit run '
                     '--browser.gatherUsageStats false '
                     '--runner.magicEnabled false '
                     '--server.headless true '

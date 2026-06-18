@@ -7,11 +7,11 @@
 - name: file sync pro
   cmd: <strun> 2163 src/file_sync_pro/ui/main.py 172.20.128.101
   cwd: <likianta>/workspace/dev.master.likianta/file-sync-pro
-- name: gitbook online editor
-  cmd:
-    - <strun> 2160 crossplatform_editor/app.py
-    - <bore> -p 2160 2160
-  cwd: <likianta>/documents/gitbook/scripts
+# - name: gitbook online editor
+#   cmd:
+#     - <strun> 2160 crossplatform_editor/app.py
+#     - <bore> -p 2160 2160
+#   cwd: <likianta>/documents/gitbook/scripts
 # - name: gitbook online editor
 #   cmd:
 #     - <por> jupyter notebook --no-browser --ip 0.0.0.0 --port 2161 ..
@@ -24,10 +24,10 @@
   cmd: <strun> 2009 projects/mklink_gui/app.py
   cwd: <likianta>/workspace/dev.master.likianta/mini-toolbox
 - name: markdown image base64
-  cmd: <strun> 2165 src/markdown_image_base64/md_img_b64/ui.py
+  cmd: <strun_old> 2165 src/markdown_image_base64/md_img_b64/ui.py
   cwd: <likianta>/workspace/dev.master.likianta/markdown-toolset
 - name: markdown image paste
-  cmd: <strun> 2164 src/markdown_image_paste/md_img_paste/app_st.py
+  cmd: <strun_old> 2164 src/markdown_image_paste/md_img_paste/app_st.py
   cwd: <likianta>/workspace/dev.master.likianta/markdown-toolset
 # - name: ora cat car energy estimation
 #   cmd:
@@ -48,7 +48,7 @@
   cmd: <bore> -p 2172 2170
 - name: self-hosted pypi (localnet)
   cmd:
-    - <strun> 2190 src/dev_dist/app.py
+    - <strun_old> 2190 src/dev_dist/app.py
     - <python> -m http.server 2191 -d data/dev_dist
     - dufs --allow-upload --allow-search --allow-symlink -p 2192 data/dev_dist
     - <python> -m http.server 2193 -d data/reqlock
