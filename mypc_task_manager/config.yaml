@@ -5,7 +5,9 @@
 #   cmd: <strun> 2130 src/dev_dist/app.py
 #   cwd: <likianta>/workspace/dev.master.likianta/likianta-domain
 - name: file sync pro
-  cmd: <strun> 2163 src/file_sync_pro/ui/main.py 172.20.128.101
+  cmd:
+    - <strun> 2163 src/file_sync_pro/ui_st/app.py
+    - <bore> -p 2163 2163
   cwd: <likianta>/workspace/dev.master.likianta/file-sync-pro
 # - name: gitbook online editor
 #   cmd:
@@ -18,48 +20,52 @@
 #     - <bore> -p 2161 2161
 #   cwd: <likianta>/documents/gitbook/scripts
 - name: intranet messenging
-  cmd: <strun> 2017 projects/intranet_messenging/ui.py
+  cmd: 
+    - <strun> 2017 projects/intranet_messenging/ui.py
+    - <bore> -p 2017 2017
   cwd: <likianta>/workspace/dev.master.likianta/mini-toolbox
+# - name: make symlink
+#   cmd: <strun> 2009 projects/mklink_gui/app.py
+#   cwd: <likianta>/workspace/dev.master.likianta/mini-toolbox
 - name: make symlink
-  cmd: <strun> 2009 projects/mklink_gui/app.py
+  cmd: <python> -m projects.mklink_gui.app
   cwd: <likianta>/workspace/dev.master.likianta/mini-toolbox
 - name: markdown image base64
   cmd: <strun_old> 2165 src/markdown_image_base64/md_img_b64/ui.py
   cwd: <likianta>/workspace/dev.master.likianta/markdown-toolset
 - name: markdown image paste
-  cmd: <strun_old> 2164 src/markdown_image_paste/md_img_paste/app_st.py
+  cmd: <strun> 2164 src/markdown_image_paste/md_img_paste/app_st.py
   cwd: <likianta>/workspace/dev.master.likianta/markdown-toolset
 # - name: ora cat car energy estimation
 #   cmd:
 #     - <strun> 2020 projects/ora_car_energy_statistics/ui2.py
 #     - <bore> -p 2020 2020
 #   cwd: <likianta>/workspace/dev.master.likianta/mini-toolbox
-- name: poetry extension
-  cmd: <strun> 2016 projects/poetry_extensions/help_me_explain_poetry_error.py
-  cwd: <likianta>/workspace/dev.master.likianta/mini-toolbox
 - name: rtmp server
   cmd:
     - <pox> projects/rtmp_server/server.py
     - <bore> -p 2014 2014
   cwd: <likianta>/workspace/dev.master.likianta/mini-toolbox
-- name: rust desk (2170 -> 2171)
-  cmd: <bore> -p 2171 2170
-- name: rust desk (2170 -> 2172)
-  cmd: <bore> -p 2172 2170
+- name: rustdesk & subnetdesk (work pc)
+  cmd:
+    - <bore> -p 2172 2172
+    # - <bore> -p 2173 2173
+    - <bore> -p 2174 2174
 - name: self-hosted pypi (localnet)
   cmd:
-    - <strun_old> 2190 src/dev_dist/app.py
-    - <python> -m http.server 2191 -d data/dev_dist
-    - dufs --allow-upload --allow-search --allow-symlink -p 2192 data/dev_dist
-    - <python> -m http.server 2193 -d data/reqlock
+    # - <strun> 2130 src/dev_dist/app.py
+    # - <strun> 2130 src/dev_dist_2/app.py
+    - <python> -m http.server 2131 -d data/dev_dist
+    - dufs --allow-upload --allow-search --allow-symlink -p 2132 data/dev_dist
+    - <python> -m http.server 2133 -d data/reqlock
   cwd: <likianta>/workspace/dev.master.likianta/likianta-domain
 - name: self-hosted pypi (public)
   cmd:
-    - <bore> -p 2191 2191
-    - <bore> -p 2192 2192
-    - <bore> -p 2193 2193
+    - <bore> -p 2131 2131
+    - <bore> -p 2132 2132
+    - <bore> -p 2133 2133
 - name: temp share anything (localhost)
-  cmd: dufs --allow-upload --allow-search --allow-symlink -p 2019 <likianta>/temp/2026-06
+  cmd: dufs -A -p 2019 <likianta>/temp/2026-11
 - name: temp share to public
   cmd: <bore> -p 2019 2019
 - name: teslamate

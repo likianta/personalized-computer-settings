@@ -7,14 +7,14 @@ authors = [{ name = "Likianta", email = "likianta@foxmail.com" }]
 # readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
-    "argsense>=1.2.0a6",
-    "lk-utils>=3.6.0b14",
+    "argsense>=1.1.2",
+    "lk-utils>=3.8.1",
     "netifaces>=0.11.0",
     # "netifaces2>=0.0.22",
     "psutil>=7.2.2",
     "pywin32>=311; sys_platform == 'win32'",
-    "streamlit>=1.58.0",
-    "streamlit-canary>=0.3.0b1",
+    "streamlit>=1.64.0",
+    "streamlit-canary>=0.3.0b6",
 ]
 
 [build-system]
@@ -49,7 +49,6 @@ extend-select = ["E501"]
 
 [tool.ruff.lint.isort]
 force-single-line = true
-# no-sections = true
 relative-imports-order = "closest-to-furthest"
 
 [tool.ruff.lint.per-file-ignores]
@@ -75,11 +74,11 @@ default = true
 
 [[tool.uv.index]]
 name = "likianta"
-url = "http://localhost:2191/"
+url = "http://localhost:2131/"
 # explicit = true
 
 [tool.uv.sources]
 argsense = { index = "likianta" }
 lk-utils = { index = "likianta" }
-# neoprint = { index = "likianta" }
+neoprint = { index = "likianta" }
 streamlit-canary = { index = "likianta" }
