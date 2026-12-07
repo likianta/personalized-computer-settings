@@ -7,14 +7,13 @@ authors = [{ name = "Likianta", email = "likianta@foxmail.com" }]
 # readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
-    "argsense>=1.1.2",
-    "lk-utils>=3.8.1",
+    "argsense>=3.1.2",
+    "lk-utils>=3.8.6a0",
     "netifaces>=0.11.0",
-    # "netifaces2>=0.0.22",
     "psutil>=7.2.2",
     "pywin32>=311; sys_platform == 'win32'",
-    "streamlit>=1.64.0",
-    "streamlit-canary>=0.3.0b6",
+    "streamlit>=1.68.0",
+    "streamlit-canary>=0.5.2a2",
 ]
 
 [build-system]
@@ -30,8 +29,8 @@ requires = ["hatchling>=1.29.0"]
 # [project.scripts]
 # ...
 
-# [project.urls]
-# homepage = "https://github.com/likianta/personalized-computer-settings"
+[project.urls]
+homepage = "https://github.com/likianta/personalized-computer-settings"
 
 [tool.hatch.build.targets.wheel]
 packages = ["mypc_settings"]
@@ -46,6 +45,7 @@ skip-magic-trailing-comma = true
 [tool.ruff.lint]
 extend-select = ["E501"]
 # extend-select = ["I001", "E501"]
+ignore = ["SIM", "TRY", "UP"]
 
 [tool.ruff.lint.isort]
 force-single-line = true
@@ -75,7 +75,7 @@ default = true
 [[tool.uv.index]]
 name = "likianta"
 url = "http://localhost:2131/"
-# explicit = true
+explicit = true
 
 [tool.uv.sources]
 argsense = { index = "likianta" }

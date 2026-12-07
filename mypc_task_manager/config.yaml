@@ -1,39 +1,25 @@
-- name: alist server
-  cmd: <likianta>/apps/alist/alist.exe server
-  cwd: <likianta>/apps/alist
-# - name: dev dist publisher
-#   cmd: <strun> 2130 src/dev_dist/app.py
-#   cwd: <likianta>/workspace/dev.master.likianta/likianta-domain
-- name: file sync pro
+- name: File Sync Pro
   cmd:
     - <strun> 2163 src/file_sync_pro/ui_st/app.py
     - <bore> -p 2163 2163
   cwd: <likianta>/workspace/dev.master.likianta/file-sync-pro
-# - name: gitbook online editor
-#   cmd:
-#     - <strun> 2160 crossplatform_editor/app.py
-#     - <bore> -p 2160 2160
-#   cwd: <likianta>/documents/gitbook/scripts
-# - name: gitbook online editor
-#   cmd:
-#     - <por> jupyter notebook --no-browser --ip 0.0.0.0 --port 2161 ..
-#     - <bore> -p 2161 2161
-#   cwd: <likianta>/documents/gitbook/scripts
-- name: intranet messenging
-  cmd: 
-    - <strun> 2017 projects/intranet_messenging/ui.py
-    - <bore> -p 2017 2017
-  cwd: <likianta>/workspace/dev.master.likianta/mini-toolbox
-# - name: make symlink
-#   cmd: <strun> 2009 projects/mklink_gui/app.py
+# - name: Intranet Messenging
+#   cmd: 
+#     - <strun> 2017 projects/intranet_messenging/ui.py
+#     - <bore> -p 2017 2017
 #   cwd: <likianta>/workspace/dev.master.likianta/mini-toolbox
-- name: make symlink
+- name: Local Web Send
+  cmd:
+    - npm start -- --home C:/Likianta
+    - <bore> -p 2017 2017
+  cwd: <likianta>/workspace/dev.master.likianta/local-web-send
+- name: Make Symlink
   cmd: <python> -m projects.mklink_gui.app
   cwd: <likianta>/workspace/dev.master.likianta/mini-toolbox
-- name: markdown image base64
+- name: Markdown Image Base64
   cmd: <strun_old> 2165 src/markdown_image_base64/md_img_b64/ui.py
   cwd: <likianta>/workspace/dev.master.likianta/markdown-toolset
-- name: markdown image paste
+- name: Markdown Image Paste
   cmd: <strun> 2164 src/markdown_image_paste/md_img_paste/app_st.py
   cwd: <likianta>/workspace/dev.master.likianta/markdown-toolset
 # - name: ora cat car energy estimation
@@ -41,34 +27,31 @@
 #     - <strun> 2020 projects/ora_car_energy_statistics/ui2.py
 #     - <bore> -p 2020 2020
 #   cwd: <likianta>/workspace/dev.master.likianta/mini-toolbox
-- name: rtmp server
+- name: RTMP Server
   cmd:
     - <pox> projects/rtmp_server/server.py
     - <bore> -p 2014 2014
   cwd: <likianta>/workspace/dev.master.likianta/mini-toolbox
-- name: rustdesk & subnetdesk (work pc)
+- name: Rustdesk & Subnetdesk (Work PC)
   cmd:
     - <bore> -p 2172 2172
     # - <bore> -p 2173 2173
     - <bore> -p 2174 2174
-- name: self-hosted pypi (localnet)
+- name: PyProject Manager
   cmd:
-    # - <strun> 2130 src/dev_dist/app.py
-    # - <strun> 2130 src/dev_dist_2/app.py
-    - <python> -m http.server 2131 -d data/dev_dist
-    - dufs --allow-upload --allow-search --allow-symlink -p 2132 data/dev_dist
-    - <python> -m http.server 2133 -d data/reqlock
-  cwd: <likianta>/workspace/dev.master.likianta/likianta-domain
-- name: self-hosted pypi (public)
-  cmd:
+    - <python> -m src.pyproject_manager_sc.app  # :2130
+    - <python> -m http.server 2131 -d ../likianta-domain/data/dev_dist
+    - dufs --allow-upload --allow-search --allow-symlink -p 2132 ../likianta-domain/data/dev_dist
+    - <python> -m http.server 2133 -d ../likianta-domain/data/reqlock
     - <bore> -p 2131 2131
     - <bore> -p 2132 2132
     - <bore> -p 2133 2133
-- name: temp share anything (localhost)
-  cmd: dufs -A -p 2019 <likianta>/temp/2026-11
-- name: temp share to public
+  cwd: <likianta>/workspace/dev.master.likianta/pyproject-manager
+- name: Temp Share Anything (Localhost)
+  cmd: dufs -A -p 2019 <likianta>/temp/2026-12
+- name: Temp Share to Public
   cmd: <bore> -p 2019 2019
-- name: teslamate
+- name: TeslaMate
   cmd:
     # - <bore> -p 2003 2003
     - <bore> -p 2004 2004

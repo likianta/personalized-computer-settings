@@ -1,17 +1,16 @@
 import os
-if 'BORE_SECRET' not in os.environ:
-    raise Exception('set BORE env first.')
-
 import re
-import typing as t
+import typing as tp
 from collections import defaultdict
 
 import psutil
 import streamlit as st
 import streamlit_canary as sc
+from argsense import cli
 from lk_utils import fs
 from lk_utils import run_cmd_line
 from lk_utils.subproc import Popen
+
 
 def _init() -> dict:
     """
@@ -22,39 +21,49 @@ def _init() -> dict:
     if 'VIRTUAL_ENV' in os.environ:
         del os.environ['VIRTUAL_ENV']
     return {
+        'bore_ip': '47.102.108.149',
+        'bore_secret': os.getenv('BORE_SECRET', ''),
         'config': fs.load(fs.xpath('config.yaml')),
-        'running_tasks': defaultdict(list)
+        'running_tasks': defaultdict(list),
     }
 
-state = sc.init_state(_init, version=5)
 
-def main() -> None:
+state = sc.legacy.init_state(_init, version=6)
+
+
+def main(bore_secret: str = '') -> None:
+    if bore_secret:
+        state['bore_secret'] = bore_secret
+
+    st.set_page_config('MyPC Task Manager', layout='wide')
+
     cols = st.columns(4)
     for i, item in enumerate(state['config']):
         with cols[i % 4]:
-            with sc.card(item['name']):
+            with sc.legacy.card(item['name']):
                 key = item['name']
                 help_text = (
                     '`{}`'.format(item['cmd'])
                     if isinstance(item['cmd'], str)
                     else '\n'.join(f'- `{x}`' for x in item['cmd'])
                 )
-                
-                with sc.row():
+
+                with sc.legacy.row():
                     if key in state['running_tasks']:
                         _stop_button(key, help_text)
                     else:
                         _start_button(item, key, help_text)
                     _command_edit_button(key)
-    
+
     st.divider()
-    with sc.row():
+    with sc.legacy.row():
         if st.button('Reload config'):
             state['config'] = fs.load(fs.xpath('config.yaml'))
             st.rerun()
         if st.button('Restore sessions'):
             _restore_running_tasks()
             st.rerun()
+
 
 def _command_edit_button(key):
     if st.button(
@@ -64,12 +73,10 @@ def _command_edit_button(key):
     ):
         pass
 
+
 def _start_button(item, key, help_text):
     if st.button(
-        'Run',
-        key='{}:run'.format(key),
-        help=help_text,
-        width='stretch',
+        'Run', key='{}:run'.format(key), help=help_text, width='stretch'
     ):
         if isinstance(item['cmd'], str):
             cmd_list = (item['cmd'],)
@@ -82,6 +89,7 @@ def _start_button(item, key, help_text):
         # backup to local disk in case session destroyed.
         _backup_running_tasks()
         st.rerun()
+
 
 def _stop_button(key, help_text):
     if st.button(
@@ -98,18 +106,13 @@ def _stop_button(key, help_text):
             else:
                 pid = x
                 parent = psutil.Process(pid)
-                print(
-                    ':v7',
-                    'kill process: {} ({})'.format(
-                        pid, parent.name()
-                    )
-                )
+                print(':v7', 'kill process: {} ({})'.format(pid, parent.name()))
                 for child in parent.children(recursive=True):
                     print(
                         ':v7',
                         '|- kill child process: {} ({})'.format(
                             child.pid, child.name()
-                        )
+                        ),
                     )
                     # noinspection PyUnresolvedReferences
                     try:
@@ -123,13 +126,16 @@ def _stop_button(key, help_text):
                     pass
         st.rerun()
 
+
 # ------------------------------------------------------------------------------
+
 
 def _backup_running_tasks() -> None:
     data = {}
     for key, proc_list in state['running_tasks'].items():
         data[key] = [proc.pid for proc in proc_list]
     fs.dump(data, fs.xpath('_running_tasks.json'))
+
 
 def _restore_running_tasks() -> None:
     data = fs.load(fs.xpath('_running_tasks.json'))
@@ -139,25 +145,33 @@ def _restore_running_tasks() -> None:
         else:
             state['running_tasks'][key] = pids
 
-def _run_command(cmd: str, cwd: t.Optional[str]) -> Popen:
+
+def _run_command(cmd: str, cwd: tp.Optional[str]) -> Popen:
     assert 'VIRTUAL_ENV' not in os.environ
     cmd = _inplace_variables(cmd)
-    if cwd: cwd = cwd.replace('<likianta>', 'C:/Likianta')
-    print(cmd, cwd, ':v2l')
-    return t.cast(Popen, run_cmd_line(
-        cmd, cwd=cwd, blocking=False, verbose=True, force_term_color=True
-    ))
+    if cwd:
+        cwd = cwd.replace('<likianta>', 'C:/Likianta')
+    print(cmd, cwd, ':v2ln')
+    return tp.cast(
+        Popen,
+        run_cmd_line(
+            cmd,
+            cwd=cwd,
+            blocking=False,
+            shell=True,
+            verbose=True,
+            force_term_color=True,
+        ),
+    )
+
 
 def _inplace_variables(cmd: str) -> str:
-    
+
     def _inplace(m: re.Match) -> str:
         match m.group(1):
             case 'bore':
-                return (
-                    'bore local -s {bore_secret} -t {public_ip}'.format(
-                        bore_secret=os.environ['BORE_SECRET'],
-                        public_ip=os.environ['BORE_PUBLIC_IP'],
-                    )
+                return 'bore local -s {bore_secret} -t {public_ip}'.format(
+                    bore_secret=state['bore_secret'], public_ip=state['bore_ip']
                 )
             case 'ip':
                 # return (
@@ -165,9 +179,9 @@ def _inplace_variables(cmd: str) -> str:
                 #     if sys.platform == 'linux' else
                 #     socket.gethostbyname(socket.gethostname())
                 # )
-                rsp = t.cast(str, run_cmd_line('ipconfig', shell=True))
-                rsp = rsp[rsp.index('Wireless LAN adapter Wi-Fi'):]
-                ip = re.search(r'IPv4 Address.+: ([.\d]+)', rsp).group(1)
+                rsp = tp.cast(str, run_cmd_line('ipconfig', shell=True))
+                rsp = rsp[rsp.index('Wireless LAN adapter Wi-Fi') :]
+                ip = re.search(r'IPv4 Address.+: ([.\d]+)', rsp).group(1)  # ty: ignore
                 return ip
             case 'likianta':
                 return 'C:/Likianta'
@@ -196,12 +210,10 @@ def _inplace_variables(cmd: str) -> str:
                     '--server.port'
                 )
         raise Exception(m.group())
-    
+
     return re.sub(r'<(\w+)>', _inplace, cmd)
 
+
 if __name__ == '__main__':
-    # $env.BORE_SECRET = '...'
-    # $env.BORE_PUBLIC_IP = '...'
     # strun 2001 mypc_task_manager/app.py
-    st.set_page_config('MyPC Task Manager', layout='wide')
-    main()
+    cli.run(main)
