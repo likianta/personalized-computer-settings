@@ -1,0 +1,549 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:ffi';
+import 'dart:io';
+
+import 'package:ffi/ffi.dart';
+import 'package:flutter/foundation.dart';
+
+import 'mpm_config.dart';
+import 'mpm_paths.dart';
+
+/// An error whose message is meant to be shown to the user as-is.
+class MpmError implements Exception {
+  MpmError(this.message);
+
+  final String message;
+
+  @override
+  String toString() => message;
+}
+
+class ProcInfo {
+  ProcInfo({required this.alive, required this.createdAt});
+
+  final bool alive;
+
+  /// Win32 process creation time (FILETIME, 100ns since 1601).
+  ///
+  /// Stored next to the pid so that a recycled pid is not mistaken for one of
+  /// our still-running processes (the old Python version could kill an
+  /// unrelated process after a restart).
+  final int? createdAt;
+}
+
+/// Minimal Win32 process probing (no polling `tasklist` process per tick).
+class WinProcess {
+  static final DynamicLibrary _k32 = DynamicLibrary.open('kernel32.dll');
+
+  static final int Function(int, int, int) _openProcess = _k32
+      .lookupFunction<
+        IntPtr Function(Uint32, Int32, Uint32),
+        int Function(int, int, int)
+      >('OpenProcess');
+  static final int Function(int) _closeHandle = _k32
+      .lookupFunction<Int32 Function(IntPtr), int Function(int)>('CloseHandle');
+  static final int Function(int, Pointer<Uint32>) _getExitCodeProcess = _k32
+      .lookupFunction<
+        Int32 Function(IntPtr, Pointer<Uint32>),
+        int Function(int, Pointer<Uint32>)
+      >('GetExitCodeProcess');
+  static final int Function(
+    int,
+    Pointer<Uint64>,
+    Pointer<Uint64>,
+    Pointer<Uint64>,
+    Pointer<Uint64>,
+  )
+  _getProcessTimes = _k32
+      .lookupFunction<
+        Int32 Function(
+          IntPtr,
+          Pointer<Uint64>,
+          Pointer<Uint64>,
+          Pointer<Uint64>,
+          Pointer<Uint64>,
+        ),
+        int Function(
+          int,
+          Pointer<Uint64>,
+          Pointer<Uint64>,
+          Pointer<Uint64>,
+          Pointer<Uint64>,
+        )
+      >('GetProcessTimes');
+
+  static const int _processQueryLimitedInformation = 0x1000;
+  static const int _stillActive = 259;
+
+  static ProcInfo? query(int pid) {
+    if (pid <= 0) return null;
+    final handle = _openProcess(_processQueryLimitedInformation, 0, pid);
+    if (handle == 0) return null;
+    final code = calloc<Uint32>();
+    final created = calloc<Uint64>();
+    final exited = calloc<Uint64>();
+    final kernel = calloc<Uint64>();
+    final user = calloc<Uint64>();
+    try {
+      if (_getExitCodeProcess(handle, code) == 0) return null;
+      int? createdAt;
+      if (_getProcessTimes(handle, created, exited, kernel, user) != 0) {
+        createdAt = created.value;
+      }
+      return ProcInfo(alive: code.value == _stillActive, createdAt: createdAt);
+    } finally {
+      _closeHandle(handle);
+      calloc.free(code);
+      calloc.free(created);
+      calloc.free(exited);
+      calloc.free(kernel);
+      calloc.free(user);
+    }
+  }
+
+  /// `true` when [pid] is still the very process we spawned from [createdAt].
+  static bool isAlive(int pid, int? createdAt) {
+    final info = query(pid);
+    if (info == null || !info.alive) return false;
+    if (createdAt != null &&
+        info.createdAt != null &&
+        info.createdAt != createdAt) {
+      return false; // pid was recycled by an unrelated process
+    }
+    return true;
+  }
+
+  /// Kills the whole process tree, like the old `psutil` recursive kill.
+  static Future<void> killTree(int pid) async {
+    if (pid <= 0) return;
+    try {
+      await Process.run('taskkill', ['/PID', '$pid', '/T', '/F']);
+    } catch (_) {
+      // nothing to kill
+    }
+  }
+}
+
+class ProcHandle {
+  ProcHandle({required this.pid, required this.cmd, this.createdAt});
+
+  final int pid;
+  final String cmd;
+  final int? createdAt;
+
+  Map<String, dynamic> toJson() => {
+    'pid': pid,
+    'createdAt': createdAt,
+    'cmd': cmd,
+  };
+}
+
+class CardRun {
+  CardRun({required this.name, required this.startedAt, required this.procs});
+
+  final String name;
+  final DateTime startedAt;
+  final List<ProcHandle> procs;
+
+  Duration get uptime => DateTime.now().difference(startedAt);
+
+  String get pidText => procs.map((e) => e.pid).join(', ');
+}
+
+/// Starts / stops the card commands and keeps the running set on disk.
+///
+/// Persistence design (this is the fix for "card state disappears"):
+/// * every change is written to `state.json` immediately, so killing the app
+///   (or the Streamlit session dying) no longer loses the card state;
+/// * processes are spawned detached from the app, so they survive app restarts;
+/// * on startup the recorded pids are re-validated (pid + process creation
+///   time) and still-alive ones are re-attached as "Running", which is the
+///   automatic equivalent of the old manual "Restore sessions" button;
+/// * dead / recycled pids are dropped instead of being reported as running,
+///   which is what used to blow up `psutil.Process(pid)` with
+///   `NoSuchProcess` and show the random Streamlit errors.
+class ProcessController extends ChangeNotifier {
+  ProcessController({required this.paths, required this.settings});
+
+  final AppPaths paths;
+  final AppSettings settings;
+
+  final Map<String, CardRun> _runs = {};
+  final Map<String, String> _errors = {};
+
+  Timer? _poll;
+  RandomAccessFile? _log;
+  String? _lastError;
+  String? _notice;
+  Timer? _noticeTimer;
+  bool _saving = false;
+  bool _dirty = false;
+  String? _cachedIp;
+
+  Map<String, CardRun> get runs => Map.unmodifiable(_runs);
+  String? get lastError => _lastError;
+
+  /// Short lived information shown in the footer (e.g. how many stale session
+  /// records were cleaned up during restore).
+  String? get notice => _notice;
+
+  CardRun? runFor(String name) => _runs[name];
+  String? errorFor(String name) => _errors[name];
+
+  /// Names of running cards that no longer exist in `config.yaml`.
+  Set<String> orphans(Iterable<String> knownNames) =>
+      _runs.keys.where((e) => !knownNames.contains(e)).toSet();
+
+  Future<void> init() async {
+    await _openLog();
+    await _loadState();
+    await _save();
+    _poll = Timer.periodic(const Duration(seconds: 2), (_) => _checkAlive());
+  }
+
+  @override
+  void dispose() {
+    _poll?.cancel();
+    _noticeTimer?.cancel();
+    _log?.close();
+    super.dispose();
+  }
+
+  void _setNotice(String message) {
+    _notice = message;
+    _noticeTimer?.cancel();
+    _noticeTimer = Timer(const Duration(seconds: 12), () {
+      _notice = null;
+      notifyListeners();
+    });
+  }
+
+  // ---------------------------------------------------------------- lifecycle
+
+  Future<void> start(TaskItem item) async {
+    if (_runs.containsKey(item.name)) return;
+    _errors.remove(item.name);
+
+    final started = <ProcHandle>[];
+    try {
+      final cwd = item.cwd == null
+          ? null
+          : (await expand(item.cwd!, item.vars)).trim();
+      for (final raw in item.cmds) {
+        final cmd = (await expand(raw, item.vars)).trim();
+        if (cmd.isEmpty) continue;
+        final process = await _spawn(
+          item.name,
+          cmd,
+          cwd?.isEmpty == true ? null : cwd,
+        );
+        final info = WinProcess.query(process.pid);
+        started.add(
+          ProcHandle(pid: process.pid, cmd: cmd, createdAt: info?.createdAt),
+        );
+      }
+      if (started.isEmpty) {
+        throw MpmError('这张卡片没有可执行的命令。');
+      }
+    } catch (e) {
+      // Roll back the commands that did start, otherwise a half-started card
+      // would leak processes with no way to stop them from the UI.
+      for (final proc in started) {
+        await WinProcess.killTree(proc.pid);
+      }
+      _errors[item.name] = _friendly(e);
+      notifyListeners();
+      return;
+    }
+
+    _runs[item.name] = CardRun(
+      name: item.name,
+      startedAt: DateTime.now(),
+      procs: started,
+    );
+    _writeLog(
+      item.name,
+      '--- started (${started.map((e) => e.pid).join(', ')}) ---',
+    );
+    await _save();
+    notifyListeners();
+  }
+
+  Future<void> stop(String name) async {
+    final run = _runs.remove(name);
+    _errors.remove(name);
+    if (run != null) {
+      for (final proc in run.procs) {
+        await WinProcess.killTree(proc.pid);
+      }
+      _writeLog(name, '--- stopped ---');
+    }
+    await _save();
+    notifyListeners();
+  }
+
+  Future<void> rename(String from, String to) async {
+    final run = _runs.remove(from);
+    if (run == null) return;
+    _runs[to] = CardRun(name: to, startedAt: run.startedAt, procs: run.procs);
+    final error = _errors.remove(from);
+    if (error != null) _errors[to] = error;
+    await _save();
+    notifyListeners();
+  }
+
+  // ------------------------------------------------------------------- expand
+
+  /// Expands `{vars}` and the legacy `<tag>` placeholders used by config.yaml.
+  Future<String> expand(String expr, Map<String, String> vars) async {
+    var text = expr;
+    for (final entry in vars.entries) {
+      text = text.replaceAll('{${entry.key}}', entry.value);
+    }
+    final re = RegExp(r'<(\w+)>');
+    final out = StringBuffer();
+    var last = 0;
+    for (final match in re.allMatches(text)) {
+      out.write(text.substring(last, match.start));
+      out.write(await _tagValue(match.group(1)!, vars));
+      last = match.end;
+    }
+    out.write(text.substring(last));
+    return out.toString();
+  }
+
+  Future<String> _tagValue(String tag, Map<String, String> vars) async {
+    switch (tag) {
+      case 'bore':
+        final secret = settings.boreSecret.trim();
+        if (secret.isEmpty) {
+          throw MpmError('未配置 bore secret：点右上角设置按钮填写，或设置环境变量 BORE_SECRET。');
+        }
+        return 'bore local -s $secret -t ${settings.boreIp}';
+      case 'ip':
+        return _wifiIp();
+      case 'likianta':
+        return 'C:/Likianta';
+      case 'por':
+        return 'poetry run';
+      case 'pox':
+        return 'poetry run python';
+      case 'py':
+      case 'python':
+        return 'python';
+      case 'strun':
+        return 'uv run --no-sync --frozen streamlit run '
+            '--browser.gatherUsageStats false --runner.magicEnabled false '
+            '--server.headless true --server.port';
+      case 'strun_old':
+        return 'poetry run -- streamlit run '
+            '--browser.gatherUsageStats false --runner.magicEnabled false '
+            '--server.headless true --server.port';
+    }
+    throw MpmError(
+      '未知占位符 <$tag>（支持 <bore> <ip> <likianta> <por> <pox> <py> <python> <strun> <strun_old>）',
+    );
+  }
+
+  Future<String> _wifiIp() async {
+    if (_cachedIp != null) return _cachedIp!;
+    final result = await Process.run('ipconfig', [], runInShell: true);
+    final output = '${result.stdout}';
+    final anchor = output.indexOf('Wireless LAN adapter Wi-Fi');
+    final scope = anchor >= 0 ? output.substring(anchor) : output;
+    final match = RegExp(r'IPv4[^:]*:\s*([0-9.]+)').firstMatch(scope);
+    if (match == null) {
+      throw MpmError('无法从 ipconfig 里解析出本机 IP 地址。');
+    }
+    return _cachedIp = match.group(1)!;
+  }
+
+  // ---------------------------------------------------------------- internals
+
+  Future<Process> _spawn(String card, String cmd, String? cwd) async {
+    final env = Map<String, String>.from(Platform.environment);
+    env.remove('VIRTUAL_ENV'); // same as the old app
+    _writeLog(card, '\$ $cmd${cwd == null ? '' : '   (cwd: $cwd)'}');
+    final process = await Process.start(
+      'cmd.exe',
+      ['/c', cmd],
+      workingDirectory: cwd,
+      environment: env,
+      runInShell: false,
+    );
+    process.stdout
+        .transform(utf8.decoder)
+        .transform(const LineSplitter())
+        .listen((line) => _writeLog(card, line));
+    process.stderr
+        .transform(utf8.decoder)
+        .transform(const LineSplitter())
+        .listen((line) => _writeLog(card, '[err] $line'));
+    unawaited(
+      process.exitCode.then((code) {
+        _writeLog(card, '--- exit code $code ---');
+        _checkAlive();
+      }),
+    );
+    return process;
+  }
+
+  void _checkAlive() {
+    var changed = false;
+    for (final entry in _runs.entries.toList()) {
+      final alive = entry.value.procs
+          .where((e) => WinProcess.isAlive(e.pid, e.createdAt))
+          .toList();
+      if (alive.length == entry.value.procs.length) continue;
+      changed = true;
+      if (alive.isEmpty) {
+        _runs.remove(entry.key);
+      } else {
+        entry.value.procs
+          ..clear()
+          ..addAll(alive);
+      }
+    }
+    if (!changed) return;
+    notifyListeners();
+    unawaited(_save());
+  }
+
+  Future<void> _loadState() async {
+    final raw = <String, dynamic>{};
+    final stateFile = paths.stateFile;
+    if (await stateFile.exists()) {
+      try {
+        final decoded = jsonDecode(await stateFile.readAsString());
+        final cards = decoded is Map ? decoded['cards'] : null;
+        if (cards is Map) {
+          cards.forEach((key, value) => raw['$key'] = value);
+        }
+      } catch (e) {
+        _lastError = 'state.json 已损坏，忽略旧状态：$e';
+      }
+    } else if (await paths.legacyStateFile.exists()) {
+      // One time import of the Python version's `_running_tasks.json`
+      // (`{cardName: [pid, ...]}`) so an upgrade does not lose live sessions.
+      try {
+        final decoded = jsonDecode(await paths.legacyStateFile.readAsString());
+        if (decoded is Map) {
+          decoded.forEach((key, value) {
+            if (value is List) {
+              raw['$key'] = {
+                'procs': [
+                  for (final pid in value) {'pid': pid},
+                ],
+              };
+            }
+          });
+        }
+      } catch (_) {
+        // nothing to migrate
+      }
+    }
+
+    _runs.clear();
+    var dropped = 0;
+    raw.forEach((name, value) {
+      if (value is! Map) return;
+      final procs = <ProcHandle>[];
+      final list = value['procs'];
+      if (list is List) {
+        for (final entry in list) {
+          if (entry is! Map) continue;
+          final pid = entry['pid'];
+          if (pid is! int) continue;
+          final createdAt = entry['createdAt'] is int
+              ? entry['createdAt'] as int
+              : null;
+          if (!WinProcess.isAlive(pid, createdAt)) {
+            dropped++;
+            continue;
+          }
+          procs.add(
+            ProcHandle(
+              pid: pid,
+              cmd: '${entry['cmd'] ?? ''}',
+              createdAt: createdAt,
+            ),
+          );
+        }
+      }
+      if (procs.isEmpty) return;
+      DateTime startedAt;
+      try {
+        startedAt = DateTime.parse('${value['startedAt']}');
+      } catch (_) {
+        startedAt = DateTime.now();
+      }
+      _runs[name] = CardRun(name: name, startedAt: startedAt, procs: procs);
+    });
+    if (dropped > 0) {
+      _setNotice('已清理 $dropped 条已退出的进程记录（进程结束或 PID 被系统复用），其余会话已自动恢复。');
+    }
+  }
+
+  Future<void> _save() async {
+    if (_saving) {
+      _dirty = true;
+      return;
+    }
+    _saving = true;
+    try {
+      do {
+        _dirty = false;
+        final data = {
+          'version': 2,
+          'savedAt': DateTime.now().toIso8601String(),
+          'cards': {
+            for (final entry in _runs.entries)
+              entry.key: {
+                'startedAt': entry.value.startedAt.toIso8601String(),
+                'procs': [for (final proc in entry.value.procs) proc.toJson()],
+              },
+          },
+        };
+        final tmp = File('${paths.statePath}.tmp');
+        await tmp.writeAsString(
+          const JsonEncoder.withIndent('  ').convert(data),
+          flush: true,
+        );
+        if (await paths.stateFile.exists()) await paths.stateFile.delete();
+        await tmp.rename(paths.statePath);
+      } while (_dirty);
+    } catch (e) {
+      _lastError = '写入 state.json 失败：$e';
+      notifyListeners();
+    } finally {
+      _saving = false;
+    }
+  }
+
+  Future<void> _openLog() async {
+    try {
+      _log = await File(paths.logPath).open(mode: FileMode.write);
+    } catch (_) {
+      _log = null; // logs are best effort only
+    }
+  }
+
+  void _writeLog(String card, String line) {
+    try {
+      _log?.writeStringSync(
+        '${DateTime.now().toIso8601String().substring(11, 19)} [$card] $line\n',
+      );
+    } catch (_) {
+      // ignore
+    }
+  }
+
+  static String _friendly(Object error) {
+    if (error is MpmError) return error.message;
+    if (error is ProcessException) {
+      return '启动失败：${error.message}（${error.executable}）';
+    }
+    return '启动失败：$error';
+  }
+}

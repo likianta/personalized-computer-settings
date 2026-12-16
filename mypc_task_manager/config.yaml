@@ -1,7 +1,9 @@
 - name: File Sync Pro
+  args:
+    port: 2163
   cmd:
-    - <strun> 2163 src/file_sync_pro/ui_st/app.py
-    - <bore> -p 2163 2163
+    - <strun> $port src/file_sync_pro/ui_st/app.py
+    - <bore> -p $port $port
   cwd: <likianta>/workspace/dev.master.likianta/file-sync-pro
 # - name: Intranet Messenging
 #   cmd: 
@@ -48,9 +50,12 @@
     - <bore> -p 2133 2133
   cwd: <likianta>/workspace/dev.master.likianta/pyproject-manager
 - name: Temp Share Anything (Localhost)
-  cmd: dufs -A -p 2019 <likianta>/temp/2026-12
+  cmd: dufs -A -p {port} {dir}
+  vars:
+    port: 2007
+    dir: <likianta>/temp/2026-12
 - name: Temp Share to Public
-  cmd: <bore> -p 2019 2019
+  cmd: <bore> -p 2007 2007
 - name: TeslaMate
   cmd:
     # - <bore> -p 2003 2003
