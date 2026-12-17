@@ -13,11 +13,10 @@ from mpm_flet_dialogs import AppSettingsDialog, CardSettingsDialog
 from mpm_flet_paths import AppPaths, AppSettings
 from mpm_flet_process import CardRun, ProcessController
 
-MONO = "Consolas"
 MUTED = ft.Colors.ON_SURFACE_VARIANT
 GREEN = ft.Colors.GREEN_700
 CARD_MAX_WIDTH = 430
-CARD_HEIGHT = 226
+CARD_HEIGHT = 152
 POLL_INTERVAL = 0.7
 
 
@@ -186,37 +185,12 @@ class MpmApp:
         )
 
     def _build_footer(self) -> ft.Control:
-        small = ft.TextStyle(size=11, color=MUTED)
         self.footer_state.max_lines = 1
         self.footer_state.overflow = ft.TextOverflow.ELLIPSIS
         return ft.Container(
             padding=ft.Padding.symmetric(horizontal=16, vertical=6),
             border=ft.Border.only(top=ft.BorderSide(1, ft.Colors.OUTLINE_VARIANT)),
-            content=ft.Row(
-                [
-                    ft.Icon(ft.Icons.DESCRIPTION_OUTLINED, size=13, color=MUTED),
-                    ft.Text(
-                        str(self.paths.settings_path),
-                        style=small,
-                        max_lines=1,
-                        overflow=ft.TextOverflow.ELLIPSIS,
-                        tooltip=str(self.paths.settings_path),
-                        expand=3,
-                    ),
-                    ft.Icon(ft.Icons.SAVE_OUTLINED, size=13, color=MUTED),
-                    ft.Text(
-                        str(self.paths.state_path),
-                        style=small,
-                        max_lines=1,
-                        overflow=ft.TextOverflow.ELLIPSIS,
-                        tooltip=str(self.paths.state_path),
-                        expand=3,
-                    ),
-                    ft.Container(width=12),
-                    self.footer_state,
-                ],
-                spacing=5,
-            ),
+            content=ft.Row([self.footer_state], spacing=5),
         )
 
     # ---------------------------------------------------------------- cards
@@ -301,26 +275,8 @@ class MpmApp:
                         vertical_alignment=ft.CrossAxisAlignment.START,
                         alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
                     ),
-                    ft.Container(
-                        expand=True,
-                        bgcolor=ft.Colors.SURFACE_CONTAINER_HIGHEST,
-                        border_radius=8,
-                        padding=ft.Padding.symmetric(horizontal=8, vertical=6),
-                        content=ft.Column(
-                            [
-                                ft.Text(
-                                    item.cmd_text or "(no command)",
-                                    font_family=MONO,
-                                    size=11.5,
-                                    color=MUTED,
-                                )
-                            ],
-                            spacing=0,
-                            tight=True,
-                            scroll=ft.ScrollMode.AUTO,
-                        ),
-                    ),
-                    self._meta(item, run, error),
+                    self._meta(run, error),
+                    ft.Container(expand=True),
                     ft.Row(
                         [
                             self._run_button(item, running),
@@ -339,11 +295,13 @@ class MpmApp:
         )
 
     def _status_pill(self, running: bool) -> ft.Control:
-        color = GREEN if running else ft.Colors.with_opacity(0.75, MUTED)
+        # Opaque label on a light tint: the old 75%-opacity grey on a 12% tint
+        # of itself was too close to its own background to read comfortably.
+        color = GREEN if running else ft.Colors.ON_SURFACE_VARIANT
         return ft.Container(
             padding=ft.Padding.symmetric(horizontal=7, vertical=2),
             border_radius=20,
-            bgcolor=ft.Colors.with_opacity(0.12, color),
+            bgcolor=ft.Colors.with_opacity(0.14 if not running else 0.12, color),
             content=ft.Row(
                 [
                     ft.Container(width=6, height=6, border_radius=3, bgcolor=color),
@@ -383,7 +341,7 @@ class MpmApp:
             on_click=lambda e, item=item: self.run_card(item),
         )
 
-    def _meta(self, item: TaskItem, run: CardRun | None, error: str | None) -> ft.Control:
+    def _meta(self, run: CardRun | None, error: str | None) -> ft.Control:
         if error is not None:
             return ft.Row(
                 [
@@ -403,7 +361,8 @@ class MpmApp:
         if run is not None:
             text = f"since {_hhmm(run.started_at)} · pid {run.pid_text}"
         else:
-            text = "—" if item.cwd is None else f"cwd {item.cwd}"
+            # The command and its working directory live in Card Settings only.
+            text = "—"
         return ft.Text(
             text, size=11, color=MUTED, max_lines=1, overflow=ft.TextOverflow.ELLIPSIS
         )

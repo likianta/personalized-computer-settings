@@ -479,11 +479,24 @@ class AppSettingsDialog(ft.AlertDialog):
         )
 
         def path_line(label: str, path) -> ft.Row:
+            # The paths are longer than the dialog: let them shrink and
+            # ellipsize, otherwise the row overflows on the right.
+            value = str(path)
             return ft.Row(
                 [
                     ft.Container(width=110, content=ft.Text(label, size=11, color=MUTED)),
-                    ft.Text(str(path), font_family=MONO, size=MONO_SIZE, selectable=True),
-                ]
+                    ft.Text(
+                        value,
+                        font_family=MONO,
+                        size=MONO_SIZE,
+                        selectable=True,
+                        max_lines=1,
+                        overflow=ft.TextOverflow.ELLIPSIS,
+                        tooltip=value,
+                        expand=True,
+                    ),
+                ],
+                spacing=8,
             )
 
         super().__init__(
