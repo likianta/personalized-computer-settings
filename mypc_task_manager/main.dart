@@ -240,12 +240,12 @@ class _MpmAppState extends State<MpmApp> {
 
   Widget _buildBody(BuildContext context) {
     if (_bootError != null) {
-      return Center(child: Text('启动失败：$_bootError'));
+      return Center(child: Text('Failed to start: $_bootError'));
     }
     if (_config.items.isEmpty) {
       return Center(
         child: Text(
-          'config.yaml 里还没有卡片。',
+          'No cards in config.yaml yet.',
           style: Theme.of(context).textTheme.bodyMedium,
         ),
       );
@@ -291,7 +291,7 @@ class _MpmAppState extends State<MpmApp> {
           ),
           const SizedBox(width: 8),
           Text(
-            '${orphans.length} 个运行中的会话已没有对应卡片：',
+            '${orphans.length} running session(s) without a matching card:',
             style: theme.textTheme.bodySmall?.copyWith(
               color: theme.colorScheme.onTertiaryContainer,
             ),

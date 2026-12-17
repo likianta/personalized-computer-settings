@@ -6,14 +6,16 @@ import 'package:path/path.dart' as p;
 
 /// Resolves where MPM keeps `config.yaml` and its runtime files.
 ///
-/// The app may be started either from the project directory (`flutter run`) or
-/// from `build\windows\x64\runner\Debug\mypc_task_manager.exe` (double click).
-/// In both cases we walk upwards until a directory holding `config.yaml` +
-/// `pubspec.yaml` is found, so the app always talks to the same `config.yaml`
-/// the old Python version used.
+/// Layout: the Flutter scaffolding (`pubspec.yaml`, `windows/`, `build/`) sits
+/// in the repository root, while the Dart sources, `config.yaml` and the
+/// runtime files live in `mypc_task_manager/`. The app can be started from
+/// either place - `flutter run -t mypc_task_manager/main.dart` (cwd = root) or
+/// by double clicking `build\windows\x64\runner\Release\mypc_task_manager.exe`
+/// - so we walk upwards until the directory holding `config.yaml` is found.
 class AppPaths {
   AppPaths(this.home);
 
+  /// Directory holding `config.yaml`, `state.json`, `runtime.log`, ...
   final String home;
 
   static AppPaths? _instance;
@@ -28,20 +30,28 @@ class AppPaths {
       p.dirname(Platform.resolvedExecutable),
     };
     for (final start in starts) {
-      var dir = p.normalize(start);
-      for (var depth = 0; depth < 7; depth++) {
+      var dir = p.normalize(p.absolute(start));
+      for (var depth = 0; depth < 9; depth++) {
+        final nested = p.join(dir, 'mypc_task_manager');
+        if (File(p.join(nested, 'config.yaml')).existsSync()) {
+          return _instance = AppPaths(nested);
+        }
         if (_looksLikeHome(dir)) return _instance = AppPaths(dir);
         final parent = p.dirname(dir);
         if (parent == dir) break;
         dir = parent;
       }
     }
-    return _instance = AppPaths(p.normalize(Directory.current.path));
+    return _instance = AppPaths(
+      p.join(p.normalize(p.absolute(Directory.current.path)), 'mypc_task_manager'),
+    );
   }
 
+  /// Fallback for the flat layout where the sources and `config.yaml` share
+  /// one directory (the way the project was laid out before the move).
   static bool _looksLikeHome(String dir) =>
       File(p.join(dir, 'config.yaml')).existsSync() &&
-      File(p.join(dir, 'pubspec.yaml')).existsSync();
+      File(p.join(dir, 'main.dart')).existsSync();
 
   String get configPath => p.join(home, 'config.yaml');
   String get statePath => p.join(home, 'state.json');

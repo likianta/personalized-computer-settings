@@ -227,11 +227,10 @@ class ProcessController extends ChangeNotifier {
 
     final started = <ProcHandle>[];
     try {
-      final cwd = item.cwd == null
-          ? null
-          : (await expand(item.cwd!, item.vars)).trim();
+      final args = item.argValues;
+      final cwd = item.cwd == null ? null : (await expand(item.cwd!, args)).trim();
       for (final raw in item.cmds) {
-        final cmd = (await expand(raw, item.vars)).trim();
+        final cmd = (await expand(raw, args)).trim();
         if (cmd.isEmpty) continue;
         final process = await _spawn(
           item.name,
@@ -244,7 +243,7 @@ class ProcessController extends ChangeNotifier {
         );
       }
       if (started.isEmpty) {
-        throw MpmError('这张卡片没有可执行的命令。');
+        throw MpmError('This card has no runnable command.');
       }
     } catch (e) {
       // Roll back the commands that did start, otherwise a half-started card
@@ -295,30 +294,38 @@ class ProcessController extends ChangeNotifier {
 
   // ------------------------------------------------------------------- expand
 
-  /// Expands `{vars}` and the legacy `<tag>` placeholders used by config.yaml.
-  Future<String> expand(String expr, Map<String, String> vars) async {
-    var text = expr;
-    for (final entry in vars.entries) {
-      text = text.replaceAll('{${entry.key}}', entry.value);
-    }
+  /// Expands `$args` and the legacy `<tag>` placeholders used by config.yaml.
+  ///
+  /// `$name` is only replaced when `name` is declared in the card's `args`, so
+  /// a stray `$` inside a command stays untouched instead of blowing up. The
+  /// `$args` pass runs first, which lets an argument value use `<tags>` itself
+  /// (e.g. `dir: <likianta>/temp/2026-12`).
+  Future<String> expand(String expr, Map<String, String> args) async {
+    final withArgs = expr.replaceAllMapped(
+      RegExp(r'\$(\w+)'),
+      (match) => args[match.group(1)!] ?? match.group(0)!,
+    );
     final re = RegExp(r'<(\w+)>');
     final out = StringBuffer();
     var last = 0;
-    for (final match in re.allMatches(text)) {
-      out.write(text.substring(last, match.start));
-      out.write(await _tagValue(match.group(1)!, vars));
+    for (final match in re.allMatches(withArgs)) {
+      out.write(withArgs.substring(last, match.start));
+      out.write(await _tagValue(match.group(1)!));
       last = match.end;
     }
-    out.write(text.substring(last));
+    out.write(withArgs.substring(last));
     return out.toString();
   }
 
-  Future<String> _tagValue(String tag, Map<String, String> vars) async {
+  Future<String> _tagValue(String tag) async {
     switch (tag) {
       case 'bore':
         final secret = settings.boreSecret.trim();
         if (secret.isEmpty) {
-          throw MpmError('未配置 bore secret：点右上角设置按钮填写，或设置环境变量 BORE_SECRET。');
+          throw MpmError(
+            'No bore secret configured: fill it in Settings (top right) or set '
+            'the BORE_SECRET environment variable.',
+          );
         }
         return 'bore local -s $secret -t ${settings.boreIp}';
       case 'ip':
@@ -342,7 +349,8 @@ class ProcessController extends ChangeNotifier {
             '--server.headless true --server.port';
     }
     throw MpmError(
-      '未知占位符 <$tag>（支持 <bore> <ip> <likianta> <por> <pox> <py> <python> <strun> <strun_old>）',
+      'Unknown placeholder <$tag> (supported: <bore> <ip> <likianta> <por> '
+      '<pox> <py> <python> <strun> <strun_old>).',
     );
   }
 
@@ -354,7 +362,7 @@ class ProcessController extends ChangeNotifier {
     final scope = anchor >= 0 ? output.substring(anchor) : output;
     final match = RegExp(r'IPv4[^:]*:\s*([0-9.]+)').firstMatch(scope);
     if (match == null) {
-      throw MpmError('无法从 ipconfig 里解析出本机 IP 地址。');
+      throw MpmError('Could not read the local IP address from ipconfig.');
     }
     return _cachedIp = match.group(1)!;
   }
@@ -421,7 +429,7 @@ class ProcessController extends ChangeNotifier {
           cards.forEach((key, value) => raw['$key'] = value);
         }
       } catch (e) {
-        _lastError = 'state.json 已损坏，忽略旧状态：$e';
+        _lastError = 'state.json is corrupted, ignoring the old state: $e';
       }
     } else if (await paths.legacyStateFile.exists()) {
       // One time import of the Python version's `_running_tasks.json`
@@ -481,7 +489,10 @@ class ProcessController extends ChangeNotifier {
       _runs[name] = CardRun(name: name, startedAt: startedAt, procs: procs);
     });
     if (dropped > 0) {
-      _setNotice('已清理 $dropped 条已退出的进程记录（进程结束或 PID 被系统复用），其余会话已自动恢复。');
+      _setNotice(
+        'Dropped $dropped stale process record(s) (process exited or the PID '
+        'was reused); the other sessions were reattached automatically.',
+      );
     }
   }
 
@@ -514,7 +525,7 @@ class ProcessController extends ChangeNotifier {
         await tmp.rename(paths.statePath);
       } while (_dirty);
     } catch (e) {
-      _lastError = '写入 state.json 失败：$e';
+      _lastError = 'Failed to write state.json: $e';
       notifyListeners();
     } finally {
       _saving = false;
@@ -542,8 +553,8 @@ class ProcessController extends ChangeNotifier {
   static String _friendly(Object error) {
     if (error is MpmError) return error.message;
     if (error is ProcessException) {
-      return '启动失败：${error.message}（${error.executable}）';
+      return 'Failed to start: ${error.message} (${error.executable})';
     }
-    return '启动失败：$error';
+    return 'Failed to start: $error';
   }
 }
