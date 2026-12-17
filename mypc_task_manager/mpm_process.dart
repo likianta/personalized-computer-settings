@@ -125,6 +125,100 @@ class WinProcess {
   }
 }
 
+/// The Windows Job Object that owns every `cmd.exe` we spawn.
+///
+/// The job is created with `JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE`, which means
+/// the kernel terminates every process inside it as soon as the last handle to
+/// the job is closed - and that happens automatically when this app process
+/// goes away, no matter how: window closed, normal exit, or force killed
+/// (`taskkill /F`, Task Manager, a killed `flutter run`, a crashed debugger).
+///
+/// Children inherit the job, so the grandchildren behind `cmd.exe`
+/// (`node` / `python` / `dufs` / `bore`) are covered too, and killing `cmd.exe`
+/// alone can never leave one of them behind.
+class WinJob {
+  static final DynamicLibrary _k32 = DynamicLibrary.open('kernel32.dll');
+
+  static final int Function(int, int, int) _openProcess = _k32
+      .lookupFunction<
+        IntPtr Function(Uint32, Int32, Uint32),
+        int Function(int, int, int)
+      >('OpenProcess');
+  static final int Function(int) _closeHandle = _k32
+      .lookupFunction<Int32 Function(IntPtr), int Function(int)>('CloseHandle');
+  static final int Function(int, Pointer<Utf16>) _createJobObject = _k32
+      .lookupFunction<
+        IntPtr Function(IntPtr, Pointer<Utf16>),
+        int Function(int, Pointer<Utf16>)
+      >('CreateJobObjectW');
+  static final int Function(int, int, int, int) _setInformationJobObject = _k32
+      .lookupFunction<
+        Int32 Function(IntPtr, Int32, IntPtr, Uint32),
+        int Function(int, int, int, int)
+      >('SetInformationJobObject');
+  static final int Function(int, int) _assignProcessToJobObject = _k32
+      .lookupFunction<
+        Int32 Function(IntPtr, IntPtr),
+        int Function(int, int)
+      >('AssignProcessToJobObject');
+
+  static const int _jobObjectExtendedLimitInformation = 9;
+  static const int _limitKillOnJobClose = 0x2000;
+  static const int _processTerminate = 0x0001;
+  static const int _processSetQuota = 0x0100;
+
+  /// `sizeof(JOBOBJECT_EXTENDED_LIMIT_INFORMATION)` on x64.
+  static const int _extendedLimitSize = 144;
+
+  /// `offsetof(JOBOBJECT_EXTENDED_LIMIT_INFORMATION, BasicLimitInformation
+  /// .LimitFlags)` on x64.
+  static const int _limitFlagsOffset = 16;
+
+  int? _handle;
+
+  /// `true` while the job exists; when job creation failed we fall back to
+  /// plain `taskkill` and lose the force-kill protection.
+  bool get active => handle != 0;
+
+  int get handle => _handle ??= _create();
+
+  int _create() {
+    final job = _createJobObject(0, nullptr);
+    if (job == 0) return 0;
+    final info = calloc<Uint8>(_extendedLimitSize);
+    try {
+      (info + _limitFlagsOffset).cast<Uint32>().value = _limitKillOnJobClose;
+      final ok = _setInformationJobObject(
+        job,
+        _jobObjectExtendedLimitInformation,
+        info.address,
+        _extendedLimitSize,
+      );
+      if (ok == 0) {
+        _closeHandle(job);
+        return 0;
+      }
+    } finally {
+      calloc.free(info);
+    }
+    return job;
+  }
+
+  /// Puts the freshly started [pid] (the `cmd.exe`) into the job, so that it
+  /// and everything it starts dies together with this app.
+  bool assign(int pid) {
+    final job = handle;
+    if (job == 0) return false;
+    final process = _openProcess(_processSetQuota | _processTerminate, 0, pid);
+    if (process == 0) return false;
+    try {
+      return _assignProcessToJobObject(job, process) != 0;
+    } finally {
+      _closeHandle(process);
+    }
+  }
+}
+
 class ProcHandle {
   ProcHandle({required this.pid, required this.cmd, this.createdAt});
 
@@ -153,16 +247,16 @@ class CardRun {
 
 /// Starts / stops the card commands and keeps the running set on disk.
 ///
-/// Persistence design (this is the fix for "card state disappears"):
-/// * every change is written to `state.json` immediately, so killing the app
-///   (or the Streamlit session dying) no longer loses the card state;
-/// * processes are spawned detached from the app, so they survive app restarts;
-/// * on startup the recorded pids are re-validated (pid + process creation
-///   time) and still-alive ones are re-attached as "Running", which is the
-///   automatic equivalent of the old manual "Restore sessions" button;
-/// * dead / recycled pids are dropped instead of being reported as running,
-///   which is what used to blow up `psutil.Process(pid)` with
-///   `NoSuchProcess` and show the random Streamlit errors.
+/// Lifetime design:
+/// * every spawned `cmd.exe` is put into a [WinJob] with
+///   `JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE`, so closing the window, quitting
+///   normally or force killing the app all terminate the commands (and their
+///   children) - nothing is left running behind a dead app;
+/// * `state.json` is only a snapshot of the *current* run, for debugging; it is
+///   never read back, so a previous run can never be re-attached as "Running"
+///   (the old code did that and adopted processes whose parent was long gone);
+/// * the 2s poll only drops cards whose process already exited, so the UI stops
+///   showing a dead card.
 class ProcessController extends ChangeNotifier {
   ProcessController({required this.paths, required this.settings});
 
@@ -171,22 +265,17 @@ class ProcessController extends ChangeNotifier {
 
   final Map<String, CardRun> _runs = {};
   final Map<String, String> _errors = {};
+  final WinJob _job = WinJob();
 
   Timer? _poll;
   RandomAccessFile? _log;
   String? _lastError;
-  String? _notice;
-  Timer? _noticeTimer;
   bool _saving = false;
   bool _dirty = false;
   String? _cachedIp;
 
   Map<String, CardRun> get runs => Map.unmodifiable(_runs);
   String? get lastError => _lastError;
-
-  /// Short lived information shown in the footer (e.g. how many stale session
-  /// records were cleaned up during restore).
-  String? get notice => _notice;
 
   CardRun? runFor(String name) => _runs[name];
   String? errorFor(String name) => _errors[name];
@@ -197,7 +286,12 @@ class ProcessController extends ChangeNotifier {
 
   Future<void> init() async {
     await _openLog();
-    await _loadState();
+    if (!_job.active) {
+      _lastError =
+          'Could not create the Windows job object; the started commands may '
+          'survive if this app is force killed.';
+    }
+    _runs.clear(); // never adopt what a previous run left in state.json
     await _save();
     _poll = Timer.periodic(const Duration(seconds: 2), (_) => _checkAlive());
   }
@@ -205,18 +299,8 @@ class ProcessController extends ChangeNotifier {
   @override
   void dispose() {
     _poll?.cancel();
-    _noticeTimer?.cancel();
     _log?.close();
     super.dispose();
-  }
-
-  void _setNotice(String message) {
-    _notice = message;
-    _noticeTimer?.cancel();
-    _noticeTimer = Timer(const Duration(seconds: 12), () {
-      _notice = null;
-      notifyListeners();
-    });
   }
 
   // ---------------------------------------------------------------- lifecycle
@@ -380,6 +464,13 @@ class ProcessController extends ChangeNotifier {
       environment: env,
       runInShell: false,
     );
+    if (!_job.assign(process.pid)) {
+      _writeLog(
+        card,
+        '[warn] pid ${process.pid} could not be put into the job object, it '
+        'may outlive a force killed app',
+      );
+    }
     process.stdout
         .transform(utf8.decoder)
         .transform(const LineSplitter())
@@ -418,84 +509,7 @@ class ProcessController extends ChangeNotifier {
     unawaited(_save());
   }
 
-  Future<void> _loadState() async {
-    final raw = <String, dynamic>{};
-    final stateFile = paths.stateFile;
-    if (await stateFile.exists()) {
-      try {
-        final decoded = jsonDecode(await stateFile.readAsString());
-        final cards = decoded is Map ? decoded['cards'] : null;
-        if (cards is Map) {
-          cards.forEach((key, value) => raw['$key'] = value);
-        }
-      } catch (e) {
-        _lastError = 'state.json is corrupted, ignoring the old state: $e';
-      }
-    } else if (await paths.legacyStateFile.exists()) {
-      // One time import of the Python version's `_running_tasks.json`
-      // (`{cardName: [pid, ...]}`) so an upgrade does not lose live sessions.
-      try {
-        final decoded = jsonDecode(await paths.legacyStateFile.readAsString());
-        if (decoded is Map) {
-          decoded.forEach((key, value) {
-            if (value is List) {
-              raw['$key'] = {
-                'procs': [
-                  for (final pid in value) {'pid': pid},
-                ],
-              };
-            }
-          });
-        }
-      } catch (_) {
-        // nothing to migrate
-      }
-    }
-
-    _runs.clear();
-    var dropped = 0;
-    raw.forEach((name, value) {
-      if (value is! Map) return;
-      final procs = <ProcHandle>[];
-      final list = value['procs'];
-      if (list is List) {
-        for (final entry in list) {
-          if (entry is! Map) continue;
-          final pid = entry['pid'];
-          if (pid is! int) continue;
-          final createdAt = entry['createdAt'] is int
-              ? entry['createdAt'] as int
-              : null;
-          if (!WinProcess.isAlive(pid, createdAt)) {
-            dropped++;
-            continue;
-          }
-          procs.add(
-            ProcHandle(
-              pid: pid,
-              cmd: '${entry['cmd'] ?? ''}',
-              createdAt: createdAt,
-            ),
-          );
-        }
-      }
-      if (procs.isEmpty) return;
-      DateTime startedAt;
-      try {
-        startedAt = DateTime.parse('${value['startedAt']}');
-      } catch (_) {
-        startedAt = DateTime.now();
-      }
-      _runs[name] = CardRun(name: name, startedAt: startedAt, procs: procs);
-    });
-    if (dropped > 0) {
-      _setNotice(
-        'Dropped $dropped stale process record(s) (process exited or the PID '
-        'was reused); the other sessions were reattached automatically.',
-      );
-    }
-  }
-
+  /// Snapshot of the current run, for debugging only - never read back.
   Future<void> _save() async {
     if (_saving) {
       _dirty = true;
@@ -506,7 +520,7 @@ class ProcessController extends ChangeNotifier {
       do {
         _dirty = false;
         final data = {
-          'version': 2,
+          'version': 3,
           'savedAt': DateTime.now().toIso8601String(),
           'cards': {
             for (final entry in _runs.entries)

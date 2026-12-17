@@ -383,19 +383,6 @@ class _MpmAppState extends State<MpmApp> {
                 ),
               ),
             )
-          else if (_procs.notice != null)
-            Flexible(
-              flex: 5,
-              child: Tooltip(
-                message: _procs.notice!,
-                child: Text(
-                  _procs.notice!,
-                  style: small,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-            )
           else if (synced != null)
             Text('auto-synced ${_hhmmss(synced)}', style: small),
         ],

@@ -55,13 +55,11 @@ class AppPaths {
 
   String get configPath => p.join(home, 'config.yaml');
   String get statePath => p.join(home, 'state.json');
-  String get legacyStatePath => p.join(home, '_running_tasks.json');
   String get appSettingsPath => p.join(home, 'app_settings.json');
   String get logPath => p.join(home, 'runtime.log');
 
   File get configFile => File(configPath);
   File get stateFile => File(statePath);
-  File get legacyStateFile => File(legacyStatePath);
   File get appSettingsFile => File(appSettingsPath);
   File get logFile => File(logPath);
 }
