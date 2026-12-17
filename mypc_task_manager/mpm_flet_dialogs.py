@@ -1,0 +1,527 @@
+﻿"""Card settings / app settings dialogs (port of mpm_dialogs.dart)."""
+
+from __future__ import annotations
+
+import asyncio
+import os
+import re
+import subprocess
+from dataclasses import dataclass
+from typing import Callable
+
+import flet as ft
+
+from mpm_flet_config import ARG_KEY_PATTERN, ArgKind, CardArg, TaskItem
+from mpm_flet_paths import AppPaths, AppSettings
+
+MONO = "Consolas"
+MONO_SIZE = 12
+MUTED = ft.Colors.ON_SURFACE_VARIANT
+FIELD_WIDTH = 640
+
+_FOLDER_SCRIPT = r"""
+Add-Type -AssemblyName System.Windows.Forms
+[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+$dialog = New-Object System.Windows.Forms.FolderBrowserDialog
+$dialog.Description = 'Select a folder'
+if ($env:MPM_INITIAL_PATH) { $dialog.SelectedPath = $env:MPM_INITIAL_PATH }
+if ($dialog.ShowDialog() -eq 'OK') { [Console]::Out.Write($dialog.SelectedPath) }
+"""
+
+
+def _pick_folder(initial: str) -> str:
+    env = dict(os.environ)
+    env["MPM_INITIAL_PATH"] = initial
+    try:
+        result = subprocess.run(
+            ["powershell", "-NoProfile", "-STA", "-Command", _FOLDER_SCRIPT],
+            capture_output=True,
+            env=env,
+            check=False,
+        )
+    except OSError:
+        return ""
+    return (result.stdout or b"").decode("utf-8", errors="replace").strip()
+
+
+def _to_config_path(path: str) -> str:
+    """Rewrites `C:\\Likianta\\...` to the `<likianta>/...` form used by config.yaml."""
+    out = path.replace("\\", "/")
+    lower = out.lower()
+    if lower == "c:/likianta" or lower.startswith("c:/likianta/"):
+        return "<likianta>" + out[len("c:/likianta") :]
+    return out
+
+
+def _to_physical_path(expr: str) -> str:
+    """Best effort expansion; only used to seed the folder picker."""
+    out = expr.replace("<likianta>", "C:/Likianta")
+    return re.sub(r"<\w+>", "", out).strip()
+
+
+@dataclass
+class _ArgRow:
+    kind: ArgKind
+    key: str = ""
+    text: str = ""
+    toggle: bool = False
+
+    @classmethod
+    def from_arg(cls, arg: CardArg) -> _ArgRow:
+        return cls(
+            kind=arg.kind,
+            key=arg.key,
+            text=arg.text,
+            toggle=arg.value if isinstance(arg.value, bool) else False,
+        )
+
+    @property
+    def typed_value(self):
+        if self.kind is ArgKind.TOGGLE:
+            return self.toggle
+        if self.kind is ArgKind.NUMBER:
+            stripped = self.text.strip()
+            if stripped.lstrip("-").isdigit():
+                return int(stripped)
+            return self.text
+        return self.text
+
+
+class CardSettingsDialog(ft.AlertDialog):
+    """Edits name / args / commands / cwd and writes them to `config.yaml`.
+
+    The `args` map is the schema of this form: every entry becomes one field,
+    and its value type decides the widget (text, number, switch or path).
+    """
+
+    def __init__(
+        self,
+        page: ft.Page,
+        item: TaskItem,
+        running: bool,
+        config_path: str,
+        expander: Callable[[str, dict[str, str]], str],
+        on_save: Callable[[TaskItem], TaskItem],
+    ) -> None:
+        self.host_page = page
+        self.item = item
+        self._expander = expander
+        self._on_save = on_save
+        self._rows = [_ArgRow.from_arg(arg) for arg in item.args]
+
+        self.name_field = ft.TextField(
+            key="card-settings:name",
+            value=item.name,
+            label="Name",
+            dense=True,
+            width=FIELD_WIDTH,
+            on_change=lambda e: self.refresh_preview(),
+        )
+        self.cmd_field = ft.TextField(
+            key="card-settings:commands",
+            value=item.cmd_text,
+            label="Commands",
+            helper=(
+                "One command per line, run in order. Supports $args and "
+                "<strun> <bore> <python> ... placeholders"
+            ),
+            multiline=True,
+            min_lines=3,
+            max_lines=8,
+            width=FIELD_WIDTH,
+            text_style=ft.TextStyle(font_family=MONO, size=MONO_SIZE),
+            on_change=lambda e: self.refresh_preview(),
+        )
+        self.cwd_field = ft.TextField(
+            key="card-settings:cwd",
+            value=item.cwd or "",
+            label="Working directory",
+            hint_text="e.g. <likianta>/temp/2026-12",
+            dense=True,
+            width=FIELD_WIDTH,
+            text_style=ft.TextStyle(font_family=MONO, size=MONO_SIZE),
+            on_change=lambda e: self.refresh_preview(),
+        )
+        self.preview = ft.Text(
+            "", font_family=MONO, size=MONO_SIZE, selectable=True, color=MUTED
+        )
+        self.preview_box = ft.Container(
+            padding=10,
+            border_radius=8,
+            bgcolor=ft.Colors.SURFACE_CONTAINER_HIGHEST,
+            content=ft.Column(
+                [
+                    ft.Text("Resolved preview", size=10, color=MUTED),
+                    self.preview,
+                ],
+                spacing=4,
+                tight=True,
+            ),
+        )
+        self.error_text = ft.Text("", color=ft.Colors.ERROR, visible=False)
+        self.args_column = ft.Column(spacing=6, tight=True)
+
+        body: list[ft.Control] = []
+        if running:
+            body.append(
+                ft.Container(
+                    padding=ft.padding.symmetric(horizontal=10, vertical=8),
+                    border_radius=8,
+                    bgcolor=ft.Colors.SECONDARY_CONTAINER,
+                    content=ft.Row(
+                        [
+                            ft.Icon(ft.Icons.INFO_OUTLINE, size=16),
+                            ft.Text(
+                                "This card is running: the change is written to "
+                                "config.yaml right away, but you need to Stop and "
+                                "Run again for it to take effect.",
+                                size=11,
+                                expand=True,
+                            ),
+                        ],
+                        spacing=8,
+                    ),
+                )
+            )
+        body.extend(
+            [
+                self.name_field,
+                ft.Row(
+                    [
+                        ft.Text("Arguments", weight=ft.FontWeight.BOLD),
+                        ft.Text("referenced in commands as $name", size=11, color=MUTED),
+                        ft.Container(expand=True),
+                        ft.TextButton(
+                            key="card-settings:arg-add",
+                            content="Add",
+                            icon=ft.Icons.ADD,
+                            on_click=lambda e: self.add_row(),
+                        ),
+                    ],
+                    spacing=8,
+                ),
+                self.args_column,
+                self.cmd_field,
+                self.cwd_field,
+                self.preview_box,
+                self.error_text,
+            ]
+        )
+
+        super().__init__(
+            modal=True,
+            title=ft.Column(
+                [
+                    ft.Text("Card settings", size=18, weight=ft.FontWeight.BOLD),
+                    ft.Text(f"Writes back to {config_path}", size=11, color=MUTED),
+                ],
+                spacing=2,
+                tight=True,
+            ),
+            content=ft.Container(
+                width=680,
+                content=ft.Column(body, spacing=12, tight=True, scroll=ft.ScrollMode.AUTO),
+            ),
+            actions=[
+                ft.TextButton(
+                    key="card-settings:cancel",
+                    content="Cancel",
+                    on_click=lambda e: self.host_page.pop_dialog(),
+                ),
+                ft.FilledButton(
+                    key="card-settings:save",
+                    content="Save",
+                    on_click=lambda e: self.save(),
+                ),
+            ],
+        )
+        self.rebuild_rows()
+        self.refresh_preview()
+
+    # ------------------------------------------------------------------- rows
+
+    def _touch(self, control: ft.Control) -> None:
+        """Pushes a change, ignoring the dialog not being on screen yet."""
+        try:
+            control.update()
+        except RuntimeError:
+            pass
+
+    def rebuild_rows(self) -> None:
+        self.args_column.controls = [
+            self._build_arg_row(index, row) for index, row in enumerate(self._rows)
+        ]
+        self._touch(self.args_column)
+
+    def _build_arg_row(self, index: int, row: _ArgRow) -> ft.Control:
+        key_field = ft.TextField(
+            key=f"card-settings:arg-key:{index}",
+            value=row.key,
+            hint_text="port",
+            dense=True,
+            text_style=ft.TextStyle(font_family=MONO, size=MONO_SIZE),
+            on_change=lambda e, row=row: self._set(row, "key", e.control.value),
+        )
+        return ft.Row(
+            [
+                ft.Container(width=150, content=key_field),
+                ft.Text("=", color=MUTED),
+                ft.Container(expand=True, content=self._build_arg_value(index, row)),
+                ft.IconButton(
+                    key=f"card-settings:arg-remove:{index}",
+                    icon=ft.Icons.REMOVE_CIRCLE_OUTLINE,
+                    icon_size=18,
+                    tooltip="Remove",
+                    on_click=lambda e, index=index: self.remove_row(index),
+                ),
+            ],
+            spacing=8,
+            vertical_alignment=ft.CrossAxisAlignment.CENTER,
+        )
+
+    def _build_arg_value(self, index: int, row: _ArgRow) -> ft.Control:
+        if row.kind is ArgKind.TOGGLE:
+            return ft.Row(
+                [
+                    ft.Switch(
+                        key=f"card-settings:arg-toggle:{index}",
+                        value=row.toggle,
+                        on_change=lambda e, row=row: self._set(
+                            row, "toggle", e.control.value
+                        ),
+                    )
+                ]
+            )
+        field = ft.TextField(
+            key=f"card-settings:arg-value:{index}",
+            value=row.text,
+            dense=True,
+            helper={ArgKind.NUMBER: "number", ArgKind.TEXT: "text"}.get(row.kind),
+            hint_text={ArgKind.NUMBER: "2163", ArgKind.PATH: "<likianta>/temp/2026-12"}.get(
+                row.kind, "value"
+            ),
+            keyboard_type=ft.KeyboardType.NUMBER
+            if row.kind is ArgKind.NUMBER
+            else ft.KeyboardType.TEXT,
+            text_style=ft.TextStyle(font_family=MONO, size=MONO_SIZE),
+            on_change=lambda e, row=row: self._set(row, "text", e.control.value),
+        )
+        if row.kind is not ArgKind.PATH:
+            return field
+        return ft.Row(
+            [
+                ft.Container(expand=True, content=field),
+                ft.IconButton(
+                    key=f"card-settings:arg-browse:{index}",
+                    icon=ft.Icons.FOLDER_OPEN_OUTLINED,
+                    icon_size=18,
+                    tooltip="Pick a folder",
+                    on_click=lambda e, index=index: self.host_page.run_task(
+                        self.browse, index
+                    ),
+                ),
+            ],
+            spacing=4,
+        )
+
+    def _set(self, row: _ArgRow, attribute: str, value) -> None:
+        setattr(row, attribute, value)
+        self.refresh_preview()
+
+    def add_row(self) -> None:
+        self._rows.append(_ArgRow(kind=ArgKind.TEXT))
+        self.rebuild_rows()
+        self.refresh_preview()
+
+    def remove_row(self, index: int) -> None:
+        if 0 <= index < len(self._rows):
+            del self._rows[index]
+        self.rebuild_rows()
+        self.refresh_preview()
+
+    async def browse(self, index: int) -> None:
+        row = self._rows[index]
+        picked = await asyncio.to_thread(_pick_folder, _to_physical_path(row.text))
+        if not picked:
+            return
+        row.text = _to_config_path(picked)
+        self.rebuild_rows()
+        self.refresh_preview()
+
+    # ---------------------------------------------------------------- preview
+
+    def _collect_args(self) -> dict[str, str]:
+        out: dict[str, str] = {}
+        for row in self._rows:
+            key = row.key.strip()
+            if not key:
+                continue
+            out[key] = (
+                "true" if row.toggle else "false"
+            ) if row.kind is ArgKind.TOGGLE else row.text.strip()
+        return out
+
+    def refresh_preview(self) -> None:
+        args = self._collect_args()
+        lines: list[str] = []
+        unresolved: list[str] = []
+        failure: str | None = None
+
+        def resolve(raw: str) -> None:
+            nonlocal failure
+            try:
+                resolved = self._expander(raw, args)
+            except Exception as exc:  # noqa: BLE001 - shown to the user
+                if failure is None:
+                    failure = str(exc)
+                lines.append(raw)
+                return
+            lines.append(resolved)
+            for name in re.findall(r"\$(\w+)", resolved):
+                if name not in args and name not in unresolved:
+                    unresolved.append(name)
+
+        for line in (self.cmd_field.value or "").splitlines():
+            if line.strip():
+                resolve(line.strip())
+        cwd = (self.cwd_field.value or "").strip()
+        if cwd:
+            resolve(f"cwd: {cwd}")
+
+        text = "\n".join(lines) if lines else "(empty)"
+        if unresolved:
+            text += (
+                "\n\nNot declared in Arguments, so kept literally: "
+                + ", ".join(f"${name}" for name in unresolved)
+            )
+        if failure:
+            text += f"\n\n{failure}"
+        self.preview.value = text
+        self._touch(self.preview)
+
+    # ------------------------------------------------------------------- save
+
+    def show_error(self, message: str) -> None:
+        self.error_text.value = message
+        self.error_text.visible = True
+        self._touch(self.error_text)
+
+    def save(self) -> None:
+        name = (self.name_field.value or "").strip()
+        cmds = [
+            line.strip()
+            for line in (self.cmd_field.value or "").splitlines()
+            if line.strip()
+        ]
+        if not name:
+            self.show_error("Card name must not be empty.")
+            return
+        if not cmds:
+            self.show_error("At least one command is required.")
+            return
+
+        args: list[CardArg] = []
+        for row in self._rows:
+            key = row.key.strip()
+            if not key:
+                continue
+            if not ARG_KEY_PATTERN.match(key):
+                self.show_error(
+                    f'Argument name "{key}" may only contain letters, digits '
+                    "and underscores."
+                )
+                return
+            if row.kind is ArgKind.NUMBER and not row.text.strip().lstrip("-").isdigit():
+                self.show_error(f'Argument "{key}" must be a whole number.')
+                return
+            args.append(CardArg(key=key, value=row.typed_value))
+        keys = [arg.key for arg in args]
+        if len(keys) != len(set(keys)):
+            self.show_error("Duplicate argument name.")
+            return
+
+        cwd = (self.cwd_field.value or "").strip()
+        try:
+            self._on_save(
+                TaskItem(name=name, cmds=cmds, args=args, cwd=cwd or None)
+            )
+        except Exception as exc:  # noqa: BLE001 - shown to the user
+            self.show_error(str(exc))
+            return
+        self.host_page.pop_dialog()
+
+
+class AppSettingsDialog(ft.AlertDialog):
+    """Global preferences that do not belong to a single card."""
+
+    def __init__(
+        self,
+        page: ft.Page,
+        settings: AppSettings,
+        paths: AppPaths,
+    ) -> None:
+        self.host_page = page
+        self._settings = settings
+        self._secret = ft.TextField(
+            key="app-settings:secret",
+            value=settings.bore_secret,
+            label="bore secret (for <bore>)",
+            helper="Leave empty to use the BORE_SECRET env variable",
+            dense=True,
+            text_style=ft.TextStyle(font_family=MONO, size=MONO_SIZE),
+        )
+        self._ip = ft.TextField(
+            key="app-settings:ip",
+            value=settings.bore_ip,
+            label="bore relay host",
+            dense=True,
+            text_style=ft.TextStyle(font_family=MONO, size=MONO_SIZE),
+        )
+
+        def path_line(label: str, path) -> ft.Row:
+            return ft.Row(
+                [
+                    ft.Container(width=110, content=ft.Text(label, size=11, color=MUTED)),
+                    ft.Text(str(path), font_family=MONO, size=MONO_SIZE, selectable=True),
+                ]
+            )
+
+        super().__init__(
+            modal=True,
+            title=ft.Text("Settings", size=18, weight=ft.FontWeight.BOLD),
+            content=ft.Container(
+                width=620,
+                content=ft.Column(
+                    [
+                        self._secret,
+                        self._ip,
+                        ft.Text("Files", weight=ft.FontWeight.BOLD),
+                        path_line("config.yaml", paths.config_path),
+                        path_line("run state", paths.state_path),
+                        path_line("log", paths.log_path),
+                        path_line("these settings", paths.app_settings_path),
+                    ],
+                    spacing=10,
+                    tight=True,
+                    scroll=ft.ScrollMode.AUTO,
+                ),
+            ),
+            actions=[
+                ft.TextButton(
+                    key="app-settings:cancel",
+                    content="Cancel",
+                    on_click=lambda e: self.host_page.pop_dialog(),
+                ),
+                ft.FilledButton(
+                    key="app-settings:save",
+                    content="Save",
+                    on_click=lambda e: self.save(),
+                ),
+            ],
+        )
+
+    def save(self) -> None:
+        self._settings.update(
+            secret=self._secret.value or "", ip=self._ip.value or ""
+        )
+        self.host_page.pop_dialog()
