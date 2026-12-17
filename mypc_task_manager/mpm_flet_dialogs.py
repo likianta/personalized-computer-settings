@@ -44,8 +44,8 @@ def _pick_folder(initial: str) -> str:
     return (result.stdout or b"").decode("utf-8", errors="replace").strip()
 
 
-def _to_config_path(path: str) -> str:
-    """Rewrites `C:\\Likianta\\...` to the `<likianta>/...` form used by config.yaml."""
+def _to_store_path(path: str) -> str:
+    """Rewrites `C:\\Likianta\\...` to the `<likianta>/...` form used by the card store."""
     out = path.replace("\\", "/")
     lower = out.lower()
     if lower == "c:/likianta" or lower.startswith("c:/likianta/"):
@@ -88,7 +88,7 @@ class _ArgRow:
 
 
 class CardSettingsDialog(ft.AlertDialog):
-    """Edits name / args / commands / cwd and writes them to `config.yaml`.
+    """Edits name / args / commands / cwd and writes them to the settings file.
 
     The `args` map is the schema of this form: every entry becomes one field,
     and its value type decides the widget (text, number, switch or path).
@@ -99,7 +99,7 @@ class CardSettingsDialog(ft.AlertDialog):
         page: ft.Page,
         item: TaskItem,
         running: bool,
-        config_path: str,
+        settings_path: str,
         expander: Callable[[str, dict[str, str]], str],
         on_save: Callable[[TaskItem], TaskItem],
     ) -> None:
@@ -173,7 +173,7 @@ class CardSettingsDialog(ft.AlertDialog):
                             ft.Icon(ft.Icons.INFO_OUTLINE, size=16),
                             ft.Text(
                                 "This card is running: the change is written to "
-                                "config.yaml right away, but you need to Stop and "
+                                "the settings file right away, but you need to Stop and "
                                 "Run again for it to take effect.",
                                 size=11,
                                 expand=True,
@@ -213,7 +213,7 @@ class CardSettingsDialog(ft.AlertDialog):
             title=ft.Column(
                 [
                     ft.Text("Card settings", size=18, weight=ft.FontWeight.BOLD),
-                    ft.Text(f"Writes back to {config_path}", size=11, color=MUTED),
+                    ft.Text(f"Writes back to {settings_path}", size=11, color=MUTED),
                 ],
                 spacing=2,
                 tight=True,
@@ -344,7 +344,7 @@ class CardSettingsDialog(ft.AlertDialog):
         picked = await asyncio.to_thread(_pick_folder, _to_physical_path(row.text))
         if not picked:
             return
-        row.text = _to_config_path(picked)
+        row.text = _to_store_path(picked)
         self.rebuild_rows()
         self.refresh_preview()
 
@@ -496,7 +496,7 @@ class AppSettingsDialog(ft.AlertDialog):
                         self._secret,
                         self._ip,
                         ft.Text("Files", weight=ft.FontWeight.BOLD),
-                        path_line("config.yaml", paths.config_path),
+                        path_line("settings", paths.settings_path),
                         path_line("run state", paths.state_path),
                         path_line("log", paths.log_path),
                         path_line("these settings", paths.app_settings_path),

@@ -63,7 +63,7 @@ class MpmApp:
                 spacing=8,
             ),
         )
-        self.empty_text = ft.Text("No cards in config.yaml yet.", size=13)
+        self.empty_text = ft.Text("No cards in the settings file yet.", size=13)
         self.empty_box = ft.Container(
             expand=True,
             alignment=ft.Alignment.CENTER,
@@ -161,15 +161,17 @@ class MpmApp:
                     ft.Container(expand=True),
                     ft.TextButton(
                         key="header:reload",
-                        content="Reload config",
+                        content="Reload",
                         icon=ft.Icons.REFRESH,
-                        on_click=lambda e: self.reload_config(),
+                        tooltip="Re-read the settings file",
+                        on_click=lambda e: self.reload_settings(),
                     ),
                     ft.TextButton(
                         key="header:open-config",
-                        content="Open config",
+                        content="Open data",
                         icon=ft.Icons.FOLDER_OPEN_OUTLINED,
-                        on_click=lambda e: self.open_config(),
+                        tooltip=str(self.paths.settings_path),
+                        on_click=lambda e: self.open_data_file(),
                     ),
                     ft.IconButton(
                         key="header:settings",
@@ -194,11 +196,11 @@ class MpmApp:
                 [
                     ft.Icon(ft.Icons.DESCRIPTION_OUTLINED, size=13, color=MUTED),
                     ft.Text(
-                        str(self.paths.config_path),
+                        str(self.paths.settings_path),
                         style=small,
                         max_lines=1,
                         overflow=ft.TextOverflow.ELLIPSIS,
-                        tooltip=str(self.paths.config_path),
+                        tooltip=str(self.paths.settings_path),
                         expand=3,
                     ),
                     ft.Icon(ft.Icons.SAVE_OUTLINED, size=13, color=MUTED),
@@ -416,13 +418,13 @@ class MpmApp:
         self.procs.stop(name)
         self.render()
 
-    def reload_config(self) -> None:
+    def reload_settings(self) -> None:
         self.config.reload(force=True)
         self.render()
 
-    def open_config(self) -> None:
+    def open_data_file(self) -> None:
         try:
-            os.startfile(str(self.paths.config_path))
+            os.startfile(str(self.paths.settings_path))
         except OSError:
             pass
 
@@ -440,7 +442,7 @@ class MpmApp:
                 page=self.page,
                 item=item,
                 running=self.procs.run_for(item.name) is not None,
-                config_path=str(self.paths.config_path),
+                settings_path=str(self.paths.settings_path),
                 expander=self.procs.expand,
                 on_save=lambda updated, item=item: self.save_card(item, updated),
             )
@@ -454,3 +456,4 @@ def main(page: ft.Page) -> None:
     app = MpmApp(page, AppPaths.resolve())
     app.boot()
     page.run_task(app.ticker)
+

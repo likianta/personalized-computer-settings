@@ -269,6 +269,7 @@ class ProcessController:
     # ------------------------------------------------------------- lifecycle
 
     def init(self) -> None:
+        self.paths.ensure_data_dir()
         try:
             self._log = open(self.paths.log_path, "w", encoding="utf-8")
         except OSError:

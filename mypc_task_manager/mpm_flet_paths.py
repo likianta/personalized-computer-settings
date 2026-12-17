@@ -31,11 +31,21 @@ class AppPaths:
 
     @property
     def config_path(self) -> Path:
+        """The Flutter edition's card list; only read to seed the JSON file."""
         return self.home / "config.yaml"
 
     @property
+    def data_dir(self) -> Path:
+        """Everything this edition writes at runtime lives here."""
+        return self.home / "data"
+
+    @property
+    def settings_path(self) -> Path:
+        return self.data_dir / "mypc_task_settings.json"
+
+    @property
     def state_path(self) -> Path:
-        return self.home / "state.json"
+        return self.data_dir / "state.json"
 
     @property
     def app_settings_path(self) -> Path:
@@ -43,7 +53,10 @@ class AppPaths:
 
     @property
     def log_path(self) -> Path:
-        return self.home / "runtime.log"
+        return self.data_dir / "runtime.log"
+
+    def ensure_data_dir(self) -> None:
+        self.data_dir.mkdir(parents=True, exist_ok=True)
 
 
 @dataclass
