@@ -5,10 +5,11 @@ description = ""
 authors = [{ name = "Likianta", email = "likianta@foxmail.com" }]
 # license = "MIT"
 # readme = "README.md"
-requires-python = ">=3.12"
+requires-python = ">=3.14"
 dependencies = [
     "argsense>=3.1.2",
     "lk-utils>=3.8.6a0",
+    "marioflet>=0.1.0a1",
     "netifaces>=0.11.0",
     "psutil>=7.2.2",
     "pywin32>=311; sys_platform == 'win32'",
@@ -80,5 +81,6 @@ explicit = true
 [tool.uv.sources]
 argsense = { index = "likianta" }
 lk-utils = { index = "likianta" }
+marioflet = { index = "likianta" }
 neoprint = { index = "likianta" }
 streamlit-canary = { index = "likianta" }

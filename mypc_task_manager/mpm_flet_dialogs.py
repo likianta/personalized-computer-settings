@@ -165,7 +165,7 @@ class CardSettingsDialog(ft.AlertDialog):
         if running:
             body.append(
                 ft.Container(
-                    padding=ft.padding.symmetric(horizontal=10, vertical=8),
+                    padding=ft.Padding.symmetric(horizontal=10, vertical=8),
                     border_radius=8,
                     bgcolor=ft.Colors.SECONDARY_CONTAINER,
                     content=ft.Row(

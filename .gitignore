@@ -7,13 +7,13 @@
 /config/*/*_user.yaml
 /config/keymap.ahk
 /config/user.yaml
+/data/mypc_task_settings.json
 /data/runtime.log
 /data/state.json
 /lib/
 /links/
 /mypc_task_manager/_running_tasks.json
 /mypc_task_manager/app_settings.json
-/mypc_task_manager/data/
 /mypc_task_manager/runtime.log
 /mypc_task_manager/state.json
 /_temp.vbs

@@ -36,8 +36,12 @@ class AppPaths:
 
     @property
     def data_dir(self) -> Path:
-        """Everything this edition writes at runtime lives here."""
-        return self.home / "data"
+        """Everything this edition writes at runtime lives here.
+
+        It sits at the repository root, next to `mypc_task_manager/`, so that
+        the watcher around the app script never sees these files change.
+        """
+        return self.home.parent / "data"
 
     @property
     def settings_path(self) -> Path:
