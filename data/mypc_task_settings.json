@@ -1,0 +1,123 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "name": "File Sync Pro",
+      "args": {
+        "port": 2163
+      },
+      "cmd": [
+        "<strun> $port src/file_sync_pro/ui_st/app.py",
+        "<bore> -p $port $port"
+      ],
+      "cwd": "<likianta>/workspace/dev.master.likianta/file-sync-pro"
+    },
+    {
+      "name": "Local Web Send",
+      "args": {
+        "port": 2017,
+        "home": "<likianta>"
+      },
+      "cmd": [
+        "npm start -- --home $home",
+        "<bore> -p $port $port"
+      ],
+      "cwd": "<likianta>/workspace/dev.master.likianta/local-web-send"
+    },
+    {
+      "name": "Make Symlink",
+      "cmd": [
+        "<python> -m projects.mklink_gui.app"
+      ],
+      "cwd": "<likianta>/workspace/dev.master.likianta/mini-toolbox"
+    },
+    {
+      "name": "Markdown Image Base64",
+      "args": {
+        "port": 2165
+      },
+      "cmd": [
+        "<strun_old> $port src/markdown_image_base64/md_img_b64/ui.py"
+      ],
+      "cwd": "<likianta>/workspace/dev.master.likianta/markdown-toolset"
+    },
+    {
+      "name": "Markdown Image Paste",
+      "args": {
+        "port": 2164
+      },
+      "cmd": [
+        "<strun> $port src/markdown_image_paste/md_img_paste/app_st.py"
+      ],
+      "cwd": "<likianta>/workspace/dev.master.likianta/markdown-toolset"
+    },
+    {
+      "name": "RTMP Server",
+      "args": {
+        "port": 2014
+      },
+      "cmd": [
+        "<pox> projects/rtmp_server/server.py",
+        "<bore> -p $port $port"
+      ],
+      "cwd": "<likianta>/workspace/dev.master.likianta/mini-toolbox"
+    },
+    {
+      "name": "Rustdesk & Subnetdesk (Work PC)",
+      "args": {
+        "port": 2172,
+        "subnet_port": 2174
+      },
+      "cmd": [
+        "<bore> -p $port $port",
+        "<bore> -p $subnet_port $subnet_port"
+      ]
+    },
+    {
+      "name": "PyProject Manager",
+      "args": {
+        "dev_dist_port": 2131,
+        "dufs_port": 2132,
+        "reqlock_port": 2133
+      },
+      "cmd": [
+        "<python> -m src.pyproject_manager_sc.app",
+        "<python> -m http.server $dev_dist_port -d ../likianta-domain/data/dev_dist",
+        "dufs --allow-upload --allow-search --allow-symlink -p $dufs_port ../likianta-domain/data/dev_dist",
+        "<python> -m http.server $reqlock_port -d ../likianta-domain/data/reqlock",
+        "<bore> -p $dev_dist_port $dev_dist_port",
+        "<bore> -p $dufs_port $dufs_port",
+        "<bore> -p $reqlock_port $reqlock_port"
+      ],
+      "cwd": "<likianta>/workspace/dev.master.likianta/pyproject-manager"
+    },
+    {
+      "name": "Temp Share Anything (Localhost)",
+      "args": {
+        "port": 2007,
+        "dir": "<likianta>/temp/2026-12"
+      },
+      "cmd": [
+        "dufs -A -p $port $dir"
+      ]
+    },
+    {
+      "name": "Temp Share to Public",
+      "args": {
+        "port": 2007
+      },
+      "cmd": [
+        "<bore> -p $port $port"
+      ]
+    },
+    {
+      "name": "TeslaMate",
+      "args": {
+        "port": 2004
+      },
+      "cmd": [
+        "<bore> -p $port $port"
+      ]
+    }
+  ]
+}
