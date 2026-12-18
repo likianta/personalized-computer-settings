@@ -233,7 +233,7 @@ class CardSettingsDialog(mf.Sheet):
                         spacing=mf.SPACE_3,
                         tight=True,
                         horizontal_alignment=mf.CrossAxisAlignment.STRETCH,
-                        scroll=mf.ScrollMode.AUTO,
+                        scroll=mf.ScrollMode.ALWAYS,
                     ),
                 )
             ),
