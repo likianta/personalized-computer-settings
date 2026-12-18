@@ -17,10 +17,7 @@ from mpm_flet_config import TaskItem
 from mpm_flet_paths import AppPaths
 from mpm_flet_paths import AppSettings
 
-MONO = "Consolas"
-MONO_SIZE = mf.FONT_SIZE_XS
 MUTED = mf.LIGHT_COLORS.muted_foreground
-FIELD_WIDTH = mf.pt(640)
 
 
 def _themed(control: mf.Control) -> mf.ShadcnTheme:
@@ -96,7 +93,7 @@ class _ArgRow:
         return self.text
 
 
-class CardSettingsDialog(mf.Dialog):
+class CardSettingsDialog(mf.Sheet):
     """Edits name / args / commands / cwd and writes them to the settings file.
 
     The `args` map is the schema of this form: every entry becomes one field,
@@ -122,7 +119,6 @@ class CardSettingsDialog(mf.Dialog):
             key="card-settings:name",
             value=item.name,
             label="Name",
-            width=FIELD_WIDTH,
             on_change=lambda e: self.refresh_preview(),
         )
         self.cmd_field = mf.Textarea(
@@ -133,9 +129,8 @@ class CardSettingsDialog(mf.Dialog):
                 "One command per line, run in order. Supports $args and "
                 "<strun> <bore> <python> ... placeholders"
             ),
-            min_height=mf.pt(90),
-            max_height=mf.pt(220),
-            width=FIELD_WIDTH,
+            min_height=90,
+            max_height=220,
             on_change=lambda e: self.refresh_preview(),
         )
         self.cwd_field = mf.Input(
@@ -143,11 +138,10 @@ class CardSettingsDialog(mf.Dialog):
             value=item.cwd or "",
             label="Working directory",
             placeholder="e.g. <likianta>/temp/2026-12",
-            width=FIELD_WIDTH,
             on_change=lambda e: self.refresh_preview(),
         )
-        self.preview = mf.Text(
-            "", font_family=MONO, size=MONO_SIZE, selectable=True, color=MUTED
+        self.preview = mf.MonoText(
+            "", size=mf.FONT_SIZE_XS, selectable=True, color=MUTED
         )
         self.preview_box = mf.SquircleContainer(
             padding=mf.SPACE_2,
@@ -220,16 +214,24 @@ class CardSettingsDialog(mf.Dialog):
 
         super().__init__(
             modal=True,
+            side=mf.SheetSide.RIGHT,
             title="Card settings",
-            description=f"Writes back to {settings_path}",
+            description=mf.Container(
+                width=540,
+                content=mf.Text(
+                    f"Writes back to {settings_path}",
+                    max_lines=1,
+                    overflow=mf.TextOverflow.ELLIPSIS,
+                ),
+            ),
             content=_themed(
                 mf.Container(
-                    width=mf.pt(680),
-                    height=mf.pt(520),
+                    width=540,
                     content=mf.Column(
                         body,
                         spacing=mf.SPACE_3,
                         tight=True,
+                        horizontal_alignment=mf.CrossAxisAlignment.STRETCH,
                         scroll=mf.ScrollMode.AUTO,
                     ),
                 )
@@ -279,7 +281,7 @@ class CardSettingsDialog(mf.Dialog):
         )
         return mf.Row(
             [
-                mf.Container(width=mf.pt(150), content=key_field),
+                mf.Container(width=150, content=key_field),
                 mf.Text("=", color=MUTED),
                 mf.Container(
                     expand=True, content=self._build_arg_value(index, row)
@@ -501,15 +503,14 @@ class AppSettingsDialog(mf.Dialog):
             return mf.Row(
                 [
                     mf.Container(
-                        width=mf.pt(110),
+                        width=110,
                         content=mf.Text(
                             label, size=mf.FONT_SIZE_XS, color=MUTED
                         ),
                     ),
-                    mf.Text(
+                    mf.MonoText(
                         value,
-                        font_family=MONO,
-                        size=MONO_SIZE,
+                        size=mf.FONT_SIZE_XS,
                         selectable=True,
                         max_lines=1,
                         overflow=mf.TextOverflow.ELLIPSIS,
@@ -524,7 +525,7 @@ class AppSettingsDialog(mf.Dialog):
             title="Settings",
             content=_themed(
                 mf.Container(
-                    width=mf.pt(620),
+                    width=620,
                     content=mf.Column(
                         [
                             self._secret,

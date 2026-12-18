@@ -16,12 +16,19 @@ from mpm_flet_paths import AppSettings
 from mpm_flet_process import CardRun
 from mpm_flet_process import ProcessController
 
+mf.set_fonts(
+    ui="HarmonyOS Sans SC Medium",
+    mono="Paper Mono Medium",
+    ui_fallbacks=["HarmonyOS Sans SC"],
+    mono_fallbacks=["Paper Mono", "Consolas"],
+)
+
 MUTED = mf.LIGHT_COLORS.muted_foreground
 SUCCESS = mf.LIGHT_COLORS.success
 ERROR = mf.LIGHT_COLORS.destructive
 PRIMARY = mf.LIGHT_COLORS.primary
-CARD_MAX_WIDTH = mf.pt(430)
-CARD_HEIGHT = mf.pt(152)
+CARD_MAX_WIDTH = 430
+CARD_HEIGHT = 180
 POLL_INTERVAL = 0.7
 
 
@@ -120,7 +127,7 @@ class MpmApp:
         self.page.title = "MyPC Task Manager"
         self.page.theme = mf.PageTheme(
             color_scheme_seed=PRIMARY,
-            font_family="Segoe UI",
+            font_family=mf.ui_font() or None,
             use_material3=True,
         )
         self.page.padding = 0
@@ -342,10 +349,7 @@ class MpmApp:
             content=mf.Row(
                 [
                     mf.Container(
-                        width=mf.pt(6),
-                        height=mf.pt(6),
-                        border_radius=mf.pt(3),
-                        bgcolor=color,
+                        width=6, height=6, border_radius=3, bgcolor=color
                     ),
                     mf.Text(
                         "running" if running else "stopped",

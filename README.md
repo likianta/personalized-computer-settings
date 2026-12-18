@@ -95,12 +95,14 @@ flutter build windows --release -t mypc_task_manager/main.dart
 Everything lives in Python, driven through [marioflet](https://github.com/likianta/marioflet)
 so that the window can be operated by an agent (marionette) instead of a mouse.
 The UI is written against the `marioflet` component facade (`import marioflet
-as mf`): shadcn controls (`mf.Button`, `mf.Input`, `mf.Dialog`, …), the
-`mf.ShadcnTheme` wrapper (Forui `fcbbbd` tokens: Mist + Blue, Inter, Large
-radius) and a few re-exported Flet layout primitives (`mf.Column`, `mf.Text`,
-…), so the Flet modules do not import `flet` or `flet_shadcn_ui` directly.
-Sizes, spacing and colors come from `mf` design tokens (`mf.pt`, `mf.RADIUS`,
-`mf.SPACE_*`, `mf.FONT_SIZE_*`, `mf.LIGHT_COLORS`). Following the marioflet
+as mf`): shadcn controls (`mf.Button`, `mf.Input`, `mf.Dialog`, `mf.Sheet`,
+…), the `mf.ShadcnTheme` wrapper (Forui `fcbbbd` tokens: Mist + Blue, Large
+radius 20) and a few re-exported Flet layout primitives (`mf.Column`,
+`mf.Text`, `mf.MonoText`, …), so the Flet modules do not import `flet` or
+`flet_shadcn_ui` directly. Sizes, spacing and colors come from `mf` design
+tokens (`mf.RADIUS`, `mf.SPACE_*`, `mf.FONT_SIZE_*`, `mf.LIGHT_COLORS`).
+Fonts are set once with `mf.set_fonts(ui='HarmonyOS Sans SC Medium',
+mono='Paper Mono Medium', ...)` with fallback chains. Following the marioflet
 tooltip policy, icon/button tooltips are avoided; controls and their states
 convey intent on their own.
 
