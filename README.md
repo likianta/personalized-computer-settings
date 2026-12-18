@@ -40,11 +40,12 @@ personalized-computer-settings/     <- Flutter package root (pubspec.yaml)
   `uv sync` in this directory installs everything `app.py` and `mpm_flet.py`
   need. Note the project requires Python >= 3.14.
 - Flutter SDK with the Windows desktop toolchain (Visual Studio C++ workload)
-  for the Flutter version, and for the instrumented Flet client that
-  marioflet builds on first run.
-- The Flet version additionally needs a marioflet checkout with an
-  instrumented Flet client: `C:\Likianta\workspace\dev.master.likianta\marioflet`
-  (`upstream/flet/client`).
+  for the Flutter version, and for building the instrumented Flet debug client
+  in the marioflet checkout.
+- The Flet version additionally needs a prebuilt marioflet debug client from
+  the marioflet checkout: `C:\Likianta\workspace\dev.master.likianta\marioflet`
+  (build it once with `uv run python -m marioflet build -o bin`; the binary
+  lands in `bin/<version>/marioflet_debug.exe`).
 - `<bore>` placeholders need a bore secret: set `BORE_SECRET` in the
   environment, or (Flet only) fill it in the Settings dialog, which stores it
   in `mypc_task_manager/app_settings.json`.
@@ -97,16 +98,16 @@ so that the window can be operated by an agent (marionette) instead of a mouse.
 ```powershell
 cd C:\Likianta\workspace\dev.master.likianta\personalized-computer-settings
 uv run python -m marioflet dev -p 8551 --ignore-dirs ..\data `
-  --client-dir C:\Likianta\workspace\dev.master.likianta\marioflet\upstream\flet\client `
+  -b C:\Likianta\workspace\dev.master.likianta\marioflet\bin\current `
   mypc_task_manager/mpm_flet.py
 ```
 
-- `--client-dir` is required when the running `marioflet` was installed as a
-  package (its `_find_client_dir` looks for `upstream/flet/client` under the
-  current directory). If `lib` is on `PYTHONPATH` (this repo symlinks
-  `lib/marioflet` to the marioflet checkout) an up-to-date marioflet finds the
-  client by itself and the flag can be dropped; `MARIOFLET_CLIENT_DIR`
-  environment variable works as well.
+- `-b/--client-binary-path` points to the prebuilt marioflet debug binary (the
+  exe or the directory containing `marioflet_debug.exe`, e.g. the versioned
+  `bin\<version>` folder from the marioflet checkout). `MARIOFLET_DEBUG_BINARY`
+  works as an alternative; if omitted, marioflet looks under
+  `~/.marioflet\<version>\marioflet_debug.exe`. The binary is built once in the
+  marioflet checkout with `uv run python -m marioflet build -o bin`.
 - `--ignore-dirs ..\data` keeps the watcher away from `data/` (paths resolve
   against the app directory, i.e. `mypc_task_manager/..\data`).
 - `--watch dir` (the default) reloads the Python process when any file of

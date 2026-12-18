@@ -343,10 +343,18 @@ class ProcessController:
             run = self._runs.pop(name, None)
         self._errors.pop(name, None)
         if run is not None:
-            for proc in run.procs:
-                WinProcess.kill_tree(proc.pid)
             self._write_log(name, "--- stopped ---")
+            # taskkill takes ~1-2s on Windows; keep it off the UI event loop so
+            # the card flips to "stopped" immediately.
+            threading.Thread(
+                target=self._kill_run, args=(run,), daemon=True
+            ).start()
         self._save_state()
+
+    @staticmethod
+    def _kill_run(run: CardRun) -> None:
+        for proc in run.procs:
+            WinProcess.kill_tree(proc.pid)
 
     def rename(self, old: str, new: str) -> None:
         with self._lock:

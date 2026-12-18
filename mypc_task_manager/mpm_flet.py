@@ -2,7 +2,7 @@
 
 Run it with marioflet (see README notes in the report):
 
-    marioflet dev --watch script mypc_task_manager/mpm_flet.py
+    marioflet dev -b <marioflet>/bin/<version> --watch script mypc_task_manager/mpm_flet.py
 """
 
 import flet as ft

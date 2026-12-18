@@ -296,7 +296,6 @@ class CardSettingsDialog(ft.AlertDialog):
             key=f"card-settings:arg-value:{index}",
             value=row.text,
             dense=True,
-            helper={ArgKind.NUMBER: "number", ArgKind.TEXT: "text"}.get(row.kind),
             hint_text={ArgKind.NUMBER: "2163", ArgKind.PATH: "<likianta>/temp/2026-12"}.get(
                 row.kind, "value"
             ),
