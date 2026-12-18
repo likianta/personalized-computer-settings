@@ -216,6 +216,7 @@ class CardSettingsDialog(mf.Sheet):
         super().__init__(
             modal=True,
             side=mf.SheetSide.RIGHT,
+            scrollable=False,
             title="Card settings",
             description=mf.Container(
                 width=540,

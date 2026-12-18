@@ -9,7 +9,7 @@ requires-python = ">=3.14"
 dependencies = [
     "argsense>=3.1.2",
     "lk-utils>=3.8.6a0",
-    "marioflet>=0.1.0a18",
+    "marioflet>=0.1.0a19",
     "netifaces>=0.11.0",
     "psutil>=7.2.2",
     "pywin32>=311; sys_platform == 'win32'",
