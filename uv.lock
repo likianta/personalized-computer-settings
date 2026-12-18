@@ -322,6 +322,18 @@ wheels = [
 ]
 
 [[package]]
+name = "flet-shadcn-ui"
+version = "1.2.0.dev1"
+source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple/" }
+dependencies = [
+    { name = "flet" },
+]
+sdist = { url = "https://pypi.tuna.tsinghua.edu.cn/packages/9d/49/c9af9e92084f6c199636e613aa56066dfa71858c1c4817614e331a3d96fb/flet_shadcn_ui-1.2.0.dev1.tar.gz", hash = "sha256:59a9c403eae0bbb6ab7ec04a0e109a9a79a49ebe3febbbdaf63544e08d34a2e6", size = 81092, upload-time = "2026-12-09T23:08:02.314Z" }
+wheels = [
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/e2/d2/ed2de65ee6154d31bb2f6eba6e525fbea21cb993123c002d339dacfa4da8/flet_shadcn_ui-1.2.0.dev1-py3-none-any.whl", hash = "sha256:31c147f48cf5aa48e8ba61712a1cf4c0253b123234b96f47788d85a81fe0b5cc", size = 112761, upload-time = "2026-12-09T23:08:01.392Z" },
+]
+
+[[package]]
 name = "flet-web"
 version = "1.2.0.dev1"
 source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple/" }
@@ -506,17 +518,19 @@ wheels = [
 
 [[package]]
 name = "marioflet"
-version = "0.1.0a6"
+version = "0.1.0a11"
 source = { registry = "http://localhost:2131/" }
 dependencies = [
     { name = "argsense" },
     { name = "flet" },
     { name = "flet-cli" },
+    { name = "flet-shadcn-ui" },
     { name = "flet-web" },
     { name = "lk-utils" },
+    { name = "neoprint" },
 ]
 wheels = [
-    { url = "http://localhost:2131/marioflet/marioflet-0.1.0a6-py3-none-any.whl" },
+    { url = "http://localhost:2131/marioflet/marioflet-0.1.0a11-py3-none-any.whl" },
 ]
 
 [[package]]
@@ -643,7 +657,7 @@ dependencies = [
 requires-dist = [
     { name = "argsense", specifier = ">=3.1.2", index = "http://localhost:2131/" },
     { name = "lk-utils", specifier = ">=3.8.6a0", index = "http://localhost:2131/" },
-    { name = "marioflet", specifier = ">=0.1.0a6", index = "http://localhost:2131/" },
+    { name = "marioflet", specifier = ">=0.1.0a11", index = "http://localhost:2131/" },
     { name = "netifaces", specifier = ">=0.11.0" },
     { name = "psutil", specifier = ">=7.2.2" },
     { name = "pywin32", marker = "sys_platform == 'win32'", specifier = ">=311" },

@@ -115,11 +115,21 @@ uv run python -m marioflet dev -p 8551 --ignore-dirs ..\data `
 - Get the marionette VM service URI for agent/browser tooling:
 
 ```powershell
+uv run python -m marioflet sessions    # list active dev sessions
 uv run python -m marioflet connect     # prints the http://127.0.0.1:PORT/TOKEN=/ URI
 uv run python -m marioflet reload      # restart the python process
 uv run python -m marioflet restart     # restart only the Flutter client
 uv run python -m marioflet stop        # stop this dev session
 ```
+
+When several marioflet apps are running at once, pass
+`--session <port|session-id|pid>` (for example `--session 8551`) to any of
+`connect`, `reload`, `restart`, `focus`, or `stop`. Without a selector,
+commands use the only active session, or the one in the current project when
+it is unambiguous. Active session state lives under
+`~/.marioflet/sessions/<port>.json` (or `$MARIOFLET_STATE_DIR`), not in the
+project's `.marioflet/` folder; legacy `.marioflet/session.json` files are no
+longer used and may be deleted.
 
 - Card list: **`data/mypc_task_settings.json`**, not `config.yaml`. On the first
   start the JSON is created from `config.yaml` (one-way migration); from then on

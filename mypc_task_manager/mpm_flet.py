@@ -1,8 +1,9 @@
 """MyPC Task Manager, Flet edition.
 
-Run it with marioflet (see README notes in the report):
+Run it with marioflet (see the README section "Marioflet / Flet version"):
 
-    marioflet dev -b <marioflet>/bin/<version> --watch script mypc_task_manager/mpm_flet.py
+    uv run python -m marioflet dev -p 8551 --ignore-dirs ..\\data \\
+        -b <marioflet>/bin/current mypc_task_manager/mpm_flet.py
 """
 
 import flet as ft
