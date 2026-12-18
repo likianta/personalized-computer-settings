@@ -94,6 +94,11 @@ flutter build windows --release -t mypc_task_manager/main.dart
 
 Everything lives in Python, driven through [marioflet](https://github.com/likianta/marioflet)
 so that the window can be operated by an agent (marionette) instead of a mouse.
+The UI is written against the `marioflet` component facade (`import marioflet
+as mf`): shadcn controls (`mf.Button`, `mf.Input`, `mf.Dialog`, …), the
+`mf.ShadcnTheme` wrapper and a few re-exported Flet layout primitives
+(`mf.Column`, `mf.Text`, …), so the Flet modules do not import `flet` or
+`flet_shadcn_ui` directly.
 
 ```powershell
 cd C:\Likianta\workspace\dev.master.likianta\personalized-computer-settings

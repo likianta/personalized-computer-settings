@@ -6,15 +6,18 @@ import asyncio
 import os
 from datetime import datetime
 
-import flet as ft
+import marioflet as mf
+from mpm_flet_config import ConfigStore
+from mpm_flet_config import TaskItem
+from mpm_flet_dialogs import AppSettingsDialog
+from mpm_flet_dialogs import CardSettingsDialog
+from mpm_flet_paths import AppPaths
+from mpm_flet_paths import AppSettings
+from mpm_flet_process import CardRun
+from mpm_flet_process import ProcessController
 
-from mpm_flet_config import ConfigStore, TaskItem
-from mpm_flet_dialogs import AppSettingsDialog, CardSettingsDialog
-from mpm_flet_paths import AppPaths, AppSettings
-from mpm_flet_process import CardRun, ProcessController
-
-MUTED = ft.Colors.ON_SURFACE_VARIANT
-GREEN = ft.Colors.GREEN_700
+MUTED = mf.Colors.ON_SURFACE_VARIANT
+GREEN = mf.Colors.GREEN_700
 CARD_MAX_WIDTH = 430
 CARD_HEIGHT = 152
 POLL_INTERVAL = 0.7
@@ -31,7 +34,7 @@ def _hhmmss(value: datetime) -> str:
 class MpmApp:
     """Card grid + header/footer, rebuilt whenever config or runs change."""
 
-    def __init__(self, page: ft.Page, paths: AppPaths) -> None:
+    def __init__(self, page: mf.Page, paths: AppPaths) -> None:
         self.page = page
         self.paths = paths
         self.settings = AppSettings(paths)
@@ -39,70 +42,71 @@ class MpmApp:
         self.procs = ProcessController(paths, self.settings)
 
         # Header
-        self.count_text = ft.Text("", size=11, color=MUTED)
-        self.running_pill_text = ft.Text("", size=10.5, color=GREEN, weight=ft.FontWeight.BOLD)
-        self.running_pill = ft.Container(
+        self.count_text = mf.Text("", size=11, color=MUTED)
+        self.running_pill_text = mf.Text(
+            "", size=10.5, color=GREEN, weight=mf.FontWeight.BOLD
+        )
+        self.running_pill = mf.Badge(
             visible=False,
-            padding=ft.Padding.symmetric(horizontal=9, vertical=3),
-            border_radius=20,
-            bgcolor=ft.Colors.with_opacity(0.14, GREEN),
             content=self.running_pill_text,
+            bgcolor=mf.Colors.with_opacity(0.14, GREEN),
+            color=GREEN,
         )
         # Banner / body
-        self.banner_text = ft.Text("", size=11, color=ft.Colors.ON_ERROR_CONTAINER)
-        self.banner = ft.Container(
+        self.banner_text = mf.Text("", size=12)
+        self.banner = mf.Container(
             visible=False,
-            bgcolor=ft.Colors.ERROR_CONTAINER,
-            padding=ft.Padding.symmetric(horizontal=16, vertical=8),
-            content=ft.Row(
-                [
-                    ft.Icon(ft.Icons.ERROR_OUTLINE, size=16, color=ft.Colors.ON_ERROR_CONTAINER),
-                    self.banner_text,
-                ],
-                spacing=8,
+            padding=mf.Padding.symmetric(horizontal=16, vertical=8),
+            content=mf.Alert(
+                variant=mf.AlertVariant.DESTRUCTIVE,
+                icon=mf.LucideIcons.CIRCLE_ALERT,
+                title="Configuration error",
+                description=self.banner_text,
             ),
         )
-        self.empty_text = ft.Text("No cards in the settings file yet.", size=13)
-        self.empty_box = ft.Container(
+        self.empty_text = mf.Text("No cards in the settings file yet.", size=13)
+        self.empty_box = mf.Container(
             expand=True,
-            alignment=ft.Alignment.CENTER,
+            alignment=mf.Alignment.CENTER,
             visible=False,
             content=self.empty_text,
         )
-        self.grid = ft.GridView(
+        self.grid = mf.GridView(
             expand=True,
             max_extent=CARD_MAX_WIDTH,
             child_aspect_ratio=CARD_MAX_WIDTH / CARD_HEIGHT,
             spacing=12,
             run_spacing=12,
-            padding=ft.Padding.only(left=16, top=14, right=16, bottom=14),
+            padding=mf.Padding.only(left=16, top=14, right=16, bottom=14),
         )
         # Orphan bar + footer
-        self.orphan_row = ft.Row(spacing=6, wrap=True)
-        self.orphan_bar = ft.Container(
+        self.orphan_row = mf.Row(spacing=6, wrap=True)
+        self.orphan_bar = mf.Container(
             visible=False,
-            bgcolor=ft.Colors.TERTIARY_CONTAINER,
-            padding=ft.Padding.symmetric(horizontal=16, vertical=6),
-            content=ft.Row(
+            bgcolor=mf.Colors.TERTIARY_CONTAINER,
+            padding=mf.Padding.symmetric(horizontal=16, vertical=6),
+            content=mf.Row(
                 [
-                    ft.Icon(
-                        ft.Icons.WARNING_AMBER_ROUNDED,
+                    mf.Icon(
+                        mf.LucideIcons.TRIANGLE_ALERT,
                         size=16,
-                        color=ft.Colors.ON_TERTIARY_CONTAINER,
+                        color=mf.Colors.ON_TERTIARY_CONTAINER,
                     ),
                     self.orphan_row,
                 ],
                 spacing=8,
             ),
         )
-        self.footer_state = ft.Text("", size=11, color=MUTED, max_lines=1)
+        self.footer_state = mf.Text("", size=11, color=MUTED, max_lines=1)
 
     # ------------------------------------------------------------------- boot
 
     def boot(self) -> None:
         self.page.title = "MyPC Task Manager"
-        self.page.theme = ft.Theme(
-            color_scheme_seed="#2F6FED", font_family="Segoe UI", use_material3=True
+        self.page.theme = mf.PageTheme(
+            color_scheme_seed="#2F6FED",
+            font_family="Segoe UI",
+            use_material3=True,
         )
         self.page.padding = 0
         self.page.spacing = 0
@@ -116,17 +120,23 @@ class MpmApp:
         self.config.reload(force=True)
 
         self.page.add(
-            ft.Column(
-                [
-                    self._build_header(),
-                    self.banner,
-                    self.grid,
-                    self.empty_box,
-                    self.orphan_bar,
-                    self._build_footer(),
-                ],
-                spacing=0,
+            mf.ShadcnTheme(
+                color_scheme=mf.ColorScheme.ZINC,
                 expand=True,
+                content=mf.Column(
+                    [
+                        self._build_header(),
+                        mf.Separator(thickness=1, margin=0),
+                        self.banner,
+                        self.grid,
+                        self.empty_box,
+                        self.orphan_bar,
+                        mf.Separator(thickness=1, margin=0),
+                        self._build_footer(),
+                    ],
+                    spacing=0,
+                    expand=True,
+                ),
             )
         )
         self.render()
@@ -145,36 +155,44 @@ class MpmApp:
 
     # ------------------------------------------------------------- chrome
 
-    def _build_header(self) -> ft.Control:
-        return ft.Container(
-            padding=ft.Padding.only(left=16, top=10, right=12, bottom=10),
-            border=ft.Border.only(bottom=ft.BorderSide(1, ft.Colors.OUTLINE_VARIANT)),
-            content=ft.Row(
+    def _build_header(self) -> mf.Control:
+        return mf.Container(
+            padding=mf.Padding.only(left=16, top=10, right=12, bottom=10),
+            content=mf.Row(
                 [
-                    ft.Icon(
-                        ft.Icons.DASHBOARD_CUSTOMIZE_OUTLINED, size=20, color=ft.Colors.PRIMARY
+                    mf.Icon(
+                        mf.LucideIcons.LAYOUT_DASHBOARD,
+                        size=20,
+                        color=mf.Colors.PRIMARY,
                     ),
-                    ft.Text("MyPC Task Manager", size=15, weight=ft.FontWeight.BOLD),
+                    mf.Text(
+                        "MyPC Task Manager", size=15, weight=mf.FontWeight.BOLD
+                    ),
                     self.count_text,
                     self.running_pill,
-                    ft.Container(expand=True),
-                    ft.TextButton(
+                    mf.Container(expand=True),
+                    mf.Button(
                         key="header:reload",
                         content="Reload",
-                        icon=ft.Icons.REFRESH,
+                        leading=mf.LucideIcons.REFRESH_CW,
+                        variant=mf.ButtonVariant.GHOST,
+                        size=mf.ButtonSize.SM,
                         tooltip="Re-read the settings file",
                         on_click=lambda e: self.reload_settings(),
                     ),
-                    ft.TextButton(
+                    mf.Button(
                         key="header:open-config",
                         content="Open data",
-                        icon=ft.Icons.FOLDER_OPEN_OUTLINED,
+                        leading=mf.LucideIcons.FOLDER_OPEN,
+                        variant=mf.ButtonVariant.GHOST,
+                        size=mf.ButtonSize.SM,
                         tooltip=str(self.paths.settings_path),
                         on_click=lambda e: self.open_data_file(),
                     ),
-                    ft.IconButton(
+                    mf.IconButton(
                         key="header:settings",
-                        icon=ft.Icons.SETTINGS_OUTLINED,
+                        icon=mf.LucideIcons.SETTINGS,
+                        variant=mf.ButtonVariant.GHOST,
                         icon_size=18,
                         tooltip="Settings",
                         on_click=lambda e: self.open_settings(),
@@ -184,13 +202,12 @@ class MpmApp:
             ),
         )
 
-    def _build_footer(self) -> ft.Control:
+    def _build_footer(self) -> mf.Control:
         self.footer_state.max_lines = 1
-        self.footer_state.overflow = ft.TextOverflow.ELLIPSIS
-        return ft.Container(
-            padding=ft.Padding.symmetric(horizontal=16, vertical=6),
-            border=ft.Border.only(top=ft.BorderSide(1, ft.Colors.OUTLINE_VARIANT)),
-            content=ft.Row([self.footer_state], spacing=5),
+        self.footer_state.overflow = mf.TextOverflow.ELLIPSIS
+        return mf.Container(
+            padding=mf.Padding.symmetric(horizontal=16, vertical=6),
+            content=mf.Row([self.footer_state], spacing=5),
         )
 
     # ---------------------------------------------------------------- cards
@@ -208,7 +225,11 @@ class MpmApp:
         self.empty_box.visible = not items
         self.grid.visible = bool(items)
         self.grid.controls = [
-            self._build_card(item, self.procs.run_for(item.name), self.procs.error_for(item.name))
+            self._build_card(
+                item,
+                self.procs.run_for(item.name),
+                self.procs.error_for(item.name),
+            )
             for item in items
         ]
         self._render_orphans(items)
@@ -216,7 +237,7 @@ class MpmApp:
         synced = self.config.synced_at
         if self.procs.last_error:
             self.footer_state.value = self.procs.last_error
-            self.footer_state.color = ft.Colors.ERROR
+            self.footer_state.color = mf.Colors.ERROR
             self.footer_state.tooltip = self.procs.last_error
         elif synced is not None:
             self.footer_state.value = f"auto-synced {_hhmmss(synced)}"
@@ -229,62 +250,64 @@ class MpmApp:
     def _render_orphans(self, items: list[TaskItem]) -> None:
         orphans = self.procs.orphans({item.name for item in items})
         self.orphan_bar.visible = bool(orphans)
-        controls: list[ft.Control] = []
+        controls: list[mf.Control] = []
         if orphans:
             controls.append(
-                ft.Text(
+                mf.Text(
                     f"{len(orphans)} running session(s) without a matching card:",
                     size=11,
-                    color=ft.Colors.ON_TERTIARY_CONTAINER,
+                    color=mf.Colors.ON_TERTIARY_CONTAINER,
                 )
             )
             for name in orphans:
                 controls.append(
-                    ft.OutlinedButton(
+                    mf.Button(
                         content=f"Stop {name}",
+                        variant=mf.ButtonVariant.OUTLINE,
+                        size=mf.ButtonSize.SM,
                         on_click=lambda e, name=name: self.stop_card(name),
                     )
                 )
         self.orphan_row.controls = controls
 
-    def _build_card(self, item: TaskItem, run: CardRun | None, error: str | None) -> ft.Control:
+    def _build_card(
+        self, item: TaskItem, run: CardRun | None, error: str | None
+    ) -> mf.Control:
         running = run is not None
-        return ft.Container(
-            padding=ft.Padding.only(left=14, top=12, right=10, bottom=12),
-            bgcolor=ft.Colors.SURFACE_CONTAINER_LOW,
-            border_radius=12,
-            border=ft.Border.all(
-                1,
-                ft.Colors.with_opacity(0.45, GREEN) if running else ft.Colors.OUTLINE_VARIANT,
-            ),
-            content=ft.Column(
+        return mf.Card(
+            padding=mf.Padding.only(left=14, top=12, right=10, bottom=12),
+            content=mf.Column(
                 [
-                    ft.Row(
+                    mf.Row(
                         [
-                            ft.Text(
+                            mf.Text(
                                 item.name,
-                                size=13,
-                                weight=ft.FontWeight.BOLD,
+                                size=14,
+                                weight=mf.FontWeight.BOLD,
                                 max_lines=2,
-                                overflow=ft.TextOverflow.ELLIPSIS,
+                                overflow=mf.TextOverflow.ELLIPSIS,
                                 expand=True,
                             ),
                             self._status_pill(running),
                         ],
                         spacing=6,
-                        vertical_alignment=ft.CrossAxisAlignment.START,
-                        alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
+                        vertical_alignment=mf.CrossAxisAlignment.START,
+                        alignment=mf.MainAxisAlignment.SPACE_BETWEEN,
                     ),
                     self._meta(run, error),
-                    ft.Container(expand=True),
-                    ft.Row(
+                    mf.Container(expand=True),
+                    mf.Row(
                         [
                             self._run_button(item, running),
-                            ft.OutlinedButton(
+                            mf.IconButton(
                                 key=f"settings:{item.name}",
-                                content=ft.Icon(ft.Icons.SETTINGS_OUTLINED, size=16),
+                                icon=mf.LucideIcons.SETTINGS,
+                                variant=mf.ButtonVariant.OUTLINE,
+                                icon_size=16,
                                 tooltip="Settings",
-                                on_click=lambda e, item=item: self.open_card_settings(item),
+                                on_click=lambda e, item=item: (
+                                    self.open_card_settings(item)
+                                ),
                             ),
                         ],
                         spacing=8,
@@ -294,64 +317,64 @@ class MpmApp:
             ),
         )
 
-    def _status_pill(self, running: bool) -> ft.Control:
+    def _status_pill(self, running: bool) -> mf.Control:
         # Opaque label on a light tint: the old 75%-opacity grey on a 12% tint
         # of itself was too close to its own background to read comfortably.
-        color = GREEN if running else ft.Colors.ON_SURFACE_VARIANT
-        return ft.Container(
-            padding=ft.Padding.symmetric(horizontal=7, vertical=2),
-            border_radius=20,
-            bgcolor=ft.Colors.with_opacity(0.14 if not running else 0.12, color),
-            content=ft.Row(
+        color = GREEN if running else mf.Colors.ON_SURFACE_VARIANT
+        return mf.Badge(
+            content=mf.Row(
                 [
-                    ft.Container(width=6, height=6, border_radius=3, bgcolor=color),
-                    ft.Text(
+                    mf.Container(
+                        width=6, height=6, border_radius=3, bgcolor=color
+                    ),
+                    mf.Text(
                         "running" if running else "stopped",
                         size=10.5,
                         color=color,
-                        weight=ft.FontWeight.BOLD,
+                        weight=mf.FontWeight.BOLD,
                     ),
                 ],
                 spacing=5,
                 tight=True,
             ),
+            bgcolor=mf.Colors.with_opacity(0.14 if not running else 0.12, color),
+            color=color,
         )
 
-    def _run_button(self, item: TaskItem, running: bool) -> ft.Control:
+    def _run_button(self, item: TaskItem, running: bool) -> mf.Control:
         if running:
-            return ft.FilledButton(
+            return mf.Button(
                 key=f"run:{item.name}",
                 content="Stop",
-                icon=ft.Icons.STOP_ROUNDED,
+                leading=mf.LucideIcons.SQUARE,
+                variant=mf.ButtonVariant.DESTRUCTIVE,
                 expand=True,
-                style=ft.ButtonStyle(
-                    bgcolor=ft.Colors.ERROR, color=ft.Colors.ON_ERROR
-                ),
                 on_click=lambda e, item=item: self.stop_card(item.name),
             )
-        return ft.FilledButton(
+        return mf.Button(
             key=f"run:{item.name}",
             content="Run",
-            icon=ft.Icons.PLAY_ARROW_ROUNDED,
+            leading=mf.LucideIcons.PLAY,
+            variant=mf.ButtonVariant.PRIMARY,
             expand=True,
-            style=ft.ButtonStyle(
-                bgcolor=ft.Colors.SECONDARY_CONTAINER,
-                color=ft.Colors.ON_SECONDARY_CONTAINER,
-            ),
             on_click=lambda e, item=item: self.run_card(item),
         )
 
-    def _meta(self, run: CardRun | None, error: str | None) -> ft.Control:
+    def _meta(self, run: CardRun | None, error: str | None) -> mf.Control:
         if error is not None:
-            return ft.Row(
+            return mf.Row(
                 [
-                    ft.Icon(ft.Icons.ERROR_OUTLINE, size=13, color=ft.Colors.ERROR),
-                    ft.Text(
+                    mf.Icon(
+                        mf.LucideIcons.CIRCLE_ALERT,
+                        size=13,
+                        color=mf.Colors.ERROR,
+                    ),
+                    mf.Text(
                         error,
                         size=11,
-                        color=ft.Colors.ERROR,
+                        color=mf.Colors.ERROR,
                         max_lines=1,
-                        overflow=ft.TextOverflow.ELLIPSIS,
+                        overflow=mf.TextOverflow.ELLIPSIS,
                         tooltip=error,
                         expand=True,
                     ),
@@ -363,8 +386,12 @@ class MpmApp:
         else:
             # The command and its working directory live in Card Settings only.
             text = "—"
-        return ft.Text(
-            text, size=11, color=MUTED, max_lines=1, overflow=ft.TextOverflow.ELLIPSIS
+        return mf.Text(
+            text,
+            size=11,
+            color=MUTED,
+            max_lines=1,
+            overflow=mf.TextOverflow.ELLIPSIS,
         )
 
     # --------------------------------------------------------------- actions
@@ -408,11 +435,12 @@ class MpmApp:
         )
 
     def open_settings(self) -> None:
-        self.page.show_dialog(AppSettingsDialog(self.page, self.settings, self.paths))
+        self.page.show_dialog(
+            AppSettingsDialog(self.page, self.settings, self.paths)
+        )
 
 
-def main(page: ft.Page) -> None:
+def main(page: mf.Page) -> None:
     app = MpmApp(page, AppPaths.resolve())
     app.boot()
     page.run_task(app.ticker)
-

@@ -1,4 +1,4 @@
-﻿"""Card settings / app settings dialogs (port of mpm_dialogs.dart)."""
+"""Card settings / app settings dialogs (port of mpm_dialogs.dart)."""
 
 from __future__ import annotations
 
@@ -9,15 +9,27 @@ import subprocess
 from dataclasses import dataclass
 from typing import Callable
 
-import flet as ft
-
-from mpm_flet_config import ARG_KEY_PATTERN, ArgKind, CardArg, TaskItem
-from mpm_flet_paths import AppPaths, AppSettings
+import marioflet as mf
+from mpm_flet_config import ARG_KEY_PATTERN
+from mpm_flet_config import ArgKind
+from mpm_flet_config import CardArg
+from mpm_flet_config import TaskItem
+from mpm_flet_paths import AppPaths
+from mpm_flet_paths import AppSettings
 
 MONO = "Consolas"
 MONO_SIZE = 12
-MUTED = ft.Colors.ON_SURFACE_VARIANT
+MUTED = mf.Colors.ON_SURFACE_VARIANT
 FIELD_WIDTH = 640
+
+
+def _themed(control: mf.Control) -> mf.ShadcnTheme:
+    """Dialogs render outside the main ShadcnTheme subtree, so re-apply it."""
+    return mf.ShadcnTheme(
+        color_scheme=mf.ColorScheme.ZINC,
+        content=control,
+    )
+
 
 _FOLDER_SCRIPT = r"""
 Add-Type -AssemblyName System.Windows.Forms
@@ -45,7 +57,7 @@ def _pick_folder(initial: str) -> str:
 
 
 def _to_store_path(path: str) -> str:
-    """Rewrites `C:\\Likianta\\...` to the `<likianta>/...` form used by the card store."""
+    """Rewrites `C:\\Likianta\\...` to the `<likianta>/...` store form."""
     out = path.replace("\\", "/")
     lower = out.lower()
     if lower == "c:/likianta" or lower.startswith("c:/likianta/"):
@@ -87,7 +99,7 @@ class _ArgRow:
         return self.text
 
 
-class CardSettingsDialog(ft.AlertDialog):
+class CardSettingsDialog(mf.Dialog):
     """Edits name / args / commands / cwd and writes them to the settings file.
 
     The `args` map is the schema of this form: every entry becomes one field,
@@ -96,7 +108,7 @@ class CardSettingsDialog(ft.AlertDialog):
 
     def __init__(
         self,
-        page: ft.Page,
+        page: mf.Page,
         item: TaskItem,
         running: bool,
         settings_path: str,
@@ -109,92 +121,90 @@ class CardSettingsDialog(ft.AlertDialog):
         self._on_save = on_save
         self._rows = [_ArgRow.from_arg(arg) for arg in item.args]
 
-        self.name_field = ft.TextField(
+        self.name_field = mf.Input(
             key="card-settings:name",
             value=item.name,
             label="Name",
-            dense=True,
             width=FIELD_WIDTH,
             on_change=lambda e: self.refresh_preview(),
         )
-        self.cmd_field = ft.TextField(
+        self.cmd_field = mf.Textarea(
             key="card-settings:commands",
             value=item.cmd_text,
             label="Commands",
-            helper=(
+            description=(
                 "One command per line, run in order. Supports $args and "
                 "<strun> <bore> <python> ... placeholders"
             ),
-            multiline=True,
-            min_lines=3,
-            max_lines=8,
+            min_height=90,
+            max_height=220,
             width=FIELD_WIDTH,
-            text_style=ft.TextStyle(font_family=MONO, size=MONO_SIZE),
             on_change=lambda e: self.refresh_preview(),
         )
-        self.cwd_field = ft.TextField(
+        self.cwd_field = mf.Input(
             key="card-settings:cwd",
             value=item.cwd or "",
             label="Working directory",
-            hint_text="e.g. <likianta>/temp/2026-12",
-            dense=True,
+            placeholder="e.g. <likianta>/temp/2026-12",
             width=FIELD_WIDTH,
-            text_style=ft.TextStyle(font_family=MONO, size=MONO_SIZE),
             on_change=lambda e: self.refresh_preview(),
         )
-        self.preview = ft.Text(
+        self.preview = mf.Text(
             "", font_family=MONO, size=MONO_SIZE, selectable=True, color=MUTED
         )
-        self.preview_box = ft.Container(
+        self.preview_box = mf.SquircleContainer(
             padding=10,
             border_radius=8,
-            bgcolor=ft.Colors.SURFACE_CONTAINER_HIGHEST,
-            content=ft.Column(
+            bgcolor=mf.Colors.SURFACE_CONTAINER_HIGHEST,
+            content=mf.Column(
                 [
-                    ft.Text("Resolved preview", size=10, color=MUTED),
+                    mf.Text("Resolved preview", size=10, color=MUTED),
                     self.preview,
                 ],
                 spacing=4,
                 tight=True,
             ),
         )
-        self.error_text = ft.Text("", color=ft.Colors.ERROR, visible=False)
-        self.args_column = ft.Column(spacing=6, tight=True)
+        self.error_alert = mf.Alert(
+            visible=False,
+            variant=mf.AlertVariant.DESTRUCTIVE,
+            icon=mf.LucideIcons.CIRCLE_ALERT,
+            title="Cannot save",
+            description="",
+        )
+        self.args_column = mf.Column(spacing=6, tight=True)
 
-        body: list[ft.Control] = []
+        body: list[mf.Control] = [self.error_alert]
         if running:
             body.append(
-                ft.Container(
-                    padding=ft.Padding.symmetric(horizontal=10, vertical=8),
-                    border_radius=8,
-                    bgcolor=ft.Colors.SECONDARY_CONTAINER,
-                    content=ft.Row(
-                        [
-                            ft.Icon(ft.Icons.INFO_OUTLINE, size=16),
-                            ft.Text(
-                                "This card is running: the change is written to "
-                                "the settings file right away, but you need to Stop and "
-                                "Run again for it to take effect.",
-                                size=11,
-                                expand=True,
-                            ),
-                        ],
-                        spacing=8,
+                mf.Alert(
+                    icon=mf.LucideIcons.INFO,
+                    title="Card is running",
+                    description=(
+                        "The change is written to the settings file right "
+                        "away, but you need to Stop and Run again for it to "
+                        "take effect."
                     ),
                 )
             )
         body.extend(
             [
                 self.name_field,
-                ft.Row(
+                mf.Row(
                     [
-                        ft.Text("Arguments", weight=ft.FontWeight.BOLD),
-                        ft.Text("referenced in commands as $name", size=11, color=MUTED),
-                        ft.Container(expand=True),
-                        ft.TextButton(
+                        mf.Text("Arguments", weight=mf.FontWeight.BOLD),
+                        mf.Text(
+                            "referenced in commands as $name",
+                            size=11,
+                            color=MUTED,
+                        ),
+                        mf.Container(expand=True),
+                        mf.Button(
                             key="card-settings:arg-add",
                             content="Add",
-                            icon=ft.Icons.ADD,
+                            leading=mf.LucideIcons.PLUS,
+                            variant=mf.ButtonVariant.GHOST,
+                            size=mf.ButtonSize.SM,
                             on_click=lambda e: self.add_row(),
                         ),
                     ],
@@ -204,34 +214,40 @@ class CardSettingsDialog(ft.AlertDialog):
                 self.cmd_field,
                 self.cwd_field,
                 self.preview_box,
-                self.error_text,
             ]
         )
 
         super().__init__(
             modal=True,
-            title=ft.Column(
-                [
-                    ft.Text("Card settings", size=18, weight=ft.FontWeight.BOLD),
-                    ft.Text(f"Writes back to {settings_path}", size=11, color=MUTED),
-                ],
-                spacing=2,
-                tight=True,
-            ),
-            content=ft.Container(
-                width=680,
-                content=ft.Column(body, spacing=12, tight=True, scroll=ft.ScrollMode.AUTO),
+            title="Card settings",
+            description=f"Writes back to {settings_path}",
+            content=_themed(
+                mf.Container(
+                    width=680,
+                    height=520,
+                    content=mf.Column(
+                        body,
+                        spacing=12,
+                        tight=True,
+                        scroll=mf.ScrollMode.AUTO,
+                    ),
+                )
             ),
             actions=[
-                ft.TextButton(
-                    key="card-settings:cancel",
-                    content="Cancel",
-                    on_click=lambda e: self.host_page.pop_dialog(),
+                _themed(
+                    mf.Button(
+                        key="card-settings:cancel",
+                        content="Cancel",
+                        variant=mf.ButtonVariant.OUTLINE,
+                        on_click=lambda e: self.host_page.pop_dialog(),
+                    )
                 ),
-                ft.FilledButton(
-                    key="card-settings:save",
-                    content="Save",
-                    on_click=lambda e: self.save(),
+                _themed(
+                    mf.Button(
+                        key="card-settings:save",
+                        content="Save",
+                        on_click=lambda e: self.save(),
+                    )
                 ),
             ],
         )
@@ -240,7 +256,7 @@ class CardSettingsDialog(ft.AlertDialog):
 
     # ------------------------------------------------------------------- rows
 
-    def _touch(self, control: ft.Control) -> None:
+    def _touch(self, control: mf.Control) -> None:
         """Pushes a change, ignoring the dialog not being on screen yet."""
         try:
             control.update()
@@ -253,37 +269,38 @@ class CardSettingsDialog(ft.AlertDialog):
         ]
         self._touch(self.args_column)
 
-    def _build_arg_row(self, index: int, row: _ArgRow) -> ft.Control:
-        key_field = ft.TextField(
+    def _build_arg_row(self, index: int, row: _ArgRow) -> mf.Control:
+        key_field = mf.Input(
             key=f"card-settings:arg-key:{index}",
             value=row.key,
-            hint_text="port",
-            dense=True,
-            text_style=ft.TextStyle(font_family=MONO, size=MONO_SIZE),
+            placeholder="port",
             on_change=lambda e, row=row: self._set(row, "key", e.control.value),
         )
-        return ft.Row(
+        return mf.Row(
             [
-                ft.Container(width=150, content=key_field),
-                ft.Text("=", color=MUTED),
-                ft.Container(expand=True, content=self._build_arg_value(index, row)),
-                ft.IconButton(
+                mf.Container(width=150, content=key_field),
+                mf.Text("=", color=MUTED),
+                mf.Container(
+                    expand=True, content=self._build_arg_value(index, row)
+                ),
+                mf.IconButton(
                     key=f"card-settings:arg-remove:{index}",
-                    icon=ft.Icons.REMOVE_CIRCLE_OUTLINE,
+                    icon=mf.LucideIcons.MINUS_CIRCLE,
+                    variant=mf.ButtonVariant.GHOST,
                     icon_size=18,
                     tooltip="Remove",
                     on_click=lambda e, index=index: self.remove_row(index),
                 ),
             ],
             spacing=8,
-            vertical_alignment=ft.CrossAxisAlignment.CENTER,
+            vertical_alignment=mf.CrossAxisAlignment.CENTER,
         )
 
-    def _build_arg_value(self, index: int, row: _ArgRow) -> ft.Control:
+    def _build_arg_value(self, index: int, row: _ArgRow) -> mf.Control:
         if row.kind is ArgKind.TOGGLE:
-            return ft.Row(
+            return mf.Row(
                 [
-                    ft.Switch(
+                    mf.Switch(
                         key=f"card-settings:arg-toggle:{index}",
                         value=row.toggle,
                         on_change=lambda e, row=row: self._set(
@@ -292,27 +309,27 @@ class CardSettingsDialog(ft.AlertDialog):
                     )
                 ]
             )
-        field = ft.TextField(
+        field = mf.Input(
             key=f"card-settings:arg-value:{index}",
             value=row.text,
-            dense=True,
-            hint_text={ArgKind.NUMBER: "2163", ArgKind.PATH: "<likianta>/temp/2026-12"}.get(
-                row.kind, "value"
-            ),
-            keyboard_type=ft.KeyboardType.NUMBER
+            placeholder={
+                ArgKind.NUMBER: "2163",
+                ArgKind.PATH: "<likianta>/temp/2026-12",
+            }.get(row.kind, "value"),
+            keyboard_type=mf.KeyboardType.NUMBER
             if row.kind is ArgKind.NUMBER
-            else ft.KeyboardType.TEXT,
-            text_style=ft.TextStyle(font_family=MONO, size=MONO_SIZE),
+            else mf.KeyboardType.TEXT,
             on_change=lambda e, row=row: self._set(row, "text", e.control.value),
         )
         if row.kind is not ArgKind.PATH:
             return field
-        return ft.Row(
+        return mf.Row(
             [
-                ft.Container(expand=True, content=field),
-                ft.IconButton(
+                mf.Container(expand=True, content=field),
+                mf.IconButton(
                     key=f"card-settings:arg-browse:{index}",
-                    icon=ft.Icons.FOLDER_OPEN_OUTLINED,
+                    icon=mf.LucideIcons.FOLDER_OPEN,
+                    variant=mf.ButtonVariant.GHOST,
                     icon_size=18,
                     tooltip="Pick a folder",
                     on_click=lambda e, index=index: self.host_page.run_task(
@@ -356,8 +373,10 @@ class CardSettingsDialog(ft.AlertDialog):
             if not key:
                 continue
             out[key] = (
-                "true" if row.toggle else "false"
-            ) if row.kind is ArgKind.TOGGLE else row.text.strip()
+                ("true" if row.toggle else "false")
+                if row.kind is ArgKind.TOGGLE
+                else row.text.strip()
+            )
         return out
 
     def refresh_preview(self) -> None:
@@ -401,9 +420,9 @@ class CardSettingsDialog(ft.AlertDialog):
     # ------------------------------------------------------------------- save
 
     def show_error(self, message: str) -> None:
-        self.error_text.value = message
-        self.error_text.visible = True
-        self._touch(self.error_text)
+        self.error_alert.description = message
+        self.error_alert.visible = True
+        self._touch(self.error_alert)
 
     def save(self) -> None:
         name = (self.name_field.value or "").strip()
@@ -430,7 +449,10 @@ class CardSettingsDialog(ft.AlertDialog):
                     "and underscores."
                 )
                 return
-            if row.kind is ArgKind.NUMBER and not row.text.strip().lstrip("-").isdigit():
+            if (
+                row.kind is ArgKind.NUMBER
+                and not row.text.strip().lstrip("-").isdigit()
+            ):
                 self.show_error(f'Argument "{key}" must be a whole number.')
                 return
             args.append(CardArg(key=key, value=row.typed_value))
@@ -450,47 +472,46 @@ class CardSettingsDialog(ft.AlertDialog):
         self.host_page.pop_dialog()
 
 
-class AppSettingsDialog(ft.AlertDialog):
+class AppSettingsDialog(mf.Dialog):
     """Global preferences that do not belong to a single card."""
 
     def __init__(
         self,
-        page: ft.Page,
+        page: mf.Page,
         settings: AppSettings,
         paths: AppPaths,
     ) -> None:
         self.host_page = page
         self._settings = settings
-        self._secret = ft.TextField(
+        self._secret = mf.Input(
             key="app-settings:secret",
             value=settings.bore_secret,
             label="bore secret (for <bore>)",
-            helper="Leave empty to use the BORE_SECRET env variable",
-            dense=True,
-            text_style=ft.TextStyle(font_family=MONO, size=MONO_SIZE),
+            description="Leave empty to use the BORE_SECRET env variable",
         )
-        self._ip = ft.TextField(
+        self._ip = mf.Input(
             key="app-settings:ip",
             value=settings.bore_ip,
             label="bore relay host",
-            dense=True,
-            text_style=ft.TextStyle(font_family=MONO, size=MONO_SIZE),
         )
 
-        def path_line(label: str, path) -> ft.Row:
+        def path_line(label: str, path) -> mf.Row:
             # The paths are longer than the dialog: let them shrink and
             # ellipsize, otherwise the row overflows on the right.
             value = str(path)
-            return ft.Row(
+            return mf.Row(
                 [
-                    ft.Container(width=110, content=ft.Text(label, size=11, color=MUTED)),
-                    ft.Text(
+                    mf.Container(
+                        width=110,
+                        content=mf.Text(label, size=11, color=MUTED),
+                    ),
+                    mf.Text(
                         value,
                         font_family=MONO,
                         size=MONO_SIZE,
                         selectable=True,
                         max_lines=1,
-                        overflow=ft.TextOverflow.ELLIPSIS,
+                        overflow=mf.TextOverflow.ELLIPSIS,
                         tooltip=value,
                         expand=True,
                     ),
@@ -500,34 +521,42 @@ class AppSettingsDialog(ft.AlertDialog):
 
         super().__init__(
             modal=True,
-            title=ft.Text("Settings", size=18, weight=ft.FontWeight.BOLD),
-            content=ft.Container(
-                width=620,
-                content=ft.Column(
-                    [
-                        self._secret,
-                        self._ip,
-                        ft.Text("Files", weight=ft.FontWeight.BOLD),
-                        path_line("settings", paths.settings_path),
-                        path_line("run state", paths.state_path),
-                        path_line("log", paths.log_path),
-                        path_line("these settings", paths.app_settings_path),
-                    ],
-                    spacing=10,
-                    tight=True,
-                    scroll=ft.ScrollMode.AUTO,
-                ),
+            title="Settings",
+            content=_themed(
+                mf.Container(
+                    width=620,
+                    content=mf.Column(
+                        [
+                            self._secret,
+                            self._ip,
+                            mf.Separator(thickness=1, margin=0),
+                            mf.Text("Files", weight=mf.FontWeight.BOLD),
+                            path_line("settings", paths.settings_path),
+                            path_line("run state", paths.state_path),
+                            path_line("log", paths.log_path),
+                            path_line("these settings", paths.app_settings_path),
+                        ],
+                        spacing=10,
+                        tight=True,
+                        scroll=mf.ScrollMode.AUTO,
+                    ),
+                )
             ),
             actions=[
-                ft.TextButton(
-                    key="app-settings:cancel",
-                    content="Cancel",
-                    on_click=lambda e: self.host_page.pop_dialog(),
+                _themed(
+                    mf.Button(
+                        key="app-settings:cancel",
+                        content="Cancel",
+                        variant=mf.ButtonVariant.OUTLINE,
+                        on_click=lambda e: self.host_page.pop_dialog(),
+                    )
                 ),
-                ft.FilledButton(
-                    key="app-settings:save",
-                    content="Save",
-                    on_click=lambda e: self.save(),
+                _themed(
+                    mf.Button(
+                        key="app-settings:save",
+                        content="Save",
+                        on_click=lambda e: self.save(),
+                    )
                 ),
             ],
         )

@@ -6,8 +6,7 @@ Run it with marioflet (see the README section "Marioflet / Flet version"):
         -b <marioflet>/bin/current mypc_task_manager/mpm_flet.py
 """
 
-import flet as ft
-
+import marioflet as mf
 from mpm_flet_app import main
 
-ft.run(main)
+mf.run(main)
