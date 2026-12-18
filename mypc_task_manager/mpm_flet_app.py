@@ -29,6 +29,9 @@ MUTED = mf.LIGHT_COLORS.muted_foreground
 SUCCESS = mf.LIGHT_COLORS.success
 ERROR = mf.LIGHT_COLORS.destructive
 PRIMARY = mf.LIGHT_COLORS.primary
+# Forui Mist surface color (#F1F3F3); marioflet exposes it as `secondary`
+# (the same value is also shared by `muted` and `accent`).
+SURFACE = mf.LIGHT_COLORS.secondary
 CARD_MIN_WIDTH = 320
 POLL_INTERVAL = 0.7
 
@@ -147,19 +150,31 @@ class MpmApp:
         self.page.add(
             mf.ShadcnTheme(
                 expand=True,
-                content=mf.Column(
-                    [
-                        self._build_header(),
-                        mf.Separator(thickness=mf.BORDER_WIDTH, margin=0),
-                        self.banner,
-                        self.grid,
-                        self.empty_box,
-                        self.orphan_bar,
-                        mf.Separator(thickness=mf.BORDER_WIDTH, margin=0),
-                        self._build_footer(),
-                    ],
-                    spacing=0,
+                content=mf.Container(
                     expand=True,
+                    bgcolor=SURFACE,
+                    content=mf.Column(
+                        [
+                            self._build_header(),
+                            mf.Separator(
+                                thickness=mf.BORDER_WIDTH,
+                                margin=0,
+                                color=mf.LIGHT_COLORS.border,
+                            ),
+                            self.banner,
+                            self.grid,
+                            self.empty_box,
+                            self.orphan_bar,
+                            mf.Separator(
+                                thickness=mf.BORDER_WIDTH,
+                                margin=0,
+                                color=mf.LIGHT_COLORS.border,
+                            ),
+                            self._build_footer(),
+                        ],
+                        spacing=0,
+                        expand=True,
+                    ),
                 ),
             )
         )
@@ -256,22 +271,32 @@ class MpmApp:
         self.empty_box.visible = not items
         self.grid.visible = bool(items)
         cols, card_width = self._card_layout()
-        cards = [
-            self._build_card(
-                item,
-                self.procs.run_for(item.name),
-                self.procs.error_for(item.name),
-                card_width,
+        columns: list[list[mf.Control]] = [[] for _ in range(cols)]
+        column_heights = [0.0] * cols
+        for item in items:
+            run = self.procs.run_for(item.name)
+            error = self.procs.error_for(item.name)
+            index = min(range(cols), key=lambda i: column_heights[i])
+            columns[index].append(
+                self._build_card(item, run, error, card_width)
             )
-            for item in items
-        ]
+            column_heights[index] += (
+                self._estimate_card_height(item, run, error) + mf.SPACE_3
+            )
         self.cards_column.controls = [
             mf.Row(
-                cards[index : index + cols],
+                [
+                    mf.Column(
+                        controls,
+                        width=card_width,
+                        spacing=mf.SPACE_3,
+                        tight=True,
+                    )
+                    for controls in columns
+                ],
                 spacing=mf.SPACE_3,
                 vertical_alignment=mf.CrossAxisAlignment.START,
             )
-            for index in range(0, len(cards), cols)
         ]
         self._render_orphans(items)
 
@@ -308,6 +333,17 @@ class MpmApp:
                     )
                 )
         self.orphan_row.controls = controls
+
+    @staticmethod
+    def _estimate_card_height(
+        item: TaskItem, run: CardRun | None, error: str | None
+    ) -> float:
+        height = 120.0
+        if run is not None or error is not None:
+            height += 24.0
+        for arg in item.args:
+            height += 40.0 if arg.kind is ArgKind.TOGGLE else 68.0
+        return height
 
     def _card_layout(self) -> tuple[int, float]:
         page_width = float(self.page.width or 1180)
