@@ -138,10 +138,6 @@ class MpmApp:
         )
         self.page.padding = 0
         self.page.spacing = 0
-        self.page.window.width = 1180
-        self.page.window.height = 820
-        self.page.window.min_width = 720
-        self.page.window.min_height = 480
 
         self.settings.load()
         self.procs.init()

@@ -9,4 +9,11 @@ Run it with marioflet (see the README section "Marioflet / Flet version"):
 import marioflet as mf
 from mpm_flet_app import main
 
+mf.configure_window(
+    width=1040,
+    height=1000,
+    min_width=720,
+    min_height=480,
+    center=True,
+)
 mf.run(main)
