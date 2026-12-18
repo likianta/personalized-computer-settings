@@ -18,17 +18,14 @@ from mpm_flet_paths import AppPaths
 from mpm_flet_paths import AppSettings
 
 MONO = "Consolas"
-MONO_SIZE = 12
-MUTED = mf.Colors.ON_SURFACE_VARIANT
-FIELD_WIDTH = 640
+MONO_SIZE = mf.FONT_SIZE_XS
+MUTED = mf.LIGHT_COLORS.muted_foreground
+FIELD_WIDTH = mf.pt(640)
 
 
 def _themed(control: mf.Control) -> mf.ShadcnTheme:
     """Dialogs render outside the main ShadcnTheme subtree, so re-apply it."""
-    return mf.ShadcnTheme(
-        color_scheme=mf.ColorScheme.ZINC,
-        content=control,
-    )
+    return mf.ShadcnTheme(content=control)
 
 
 _FOLDER_SCRIPT = r"""
@@ -136,8 +133,8 @@ class CardSettingsDialog(mf.Dialog):
                 "One command per line, run in order. Supports $args and "
                 "<strun> <bore> <python> ... placeholders"
             ),
-            min_height=90,
-            max_height=220,
+            min_height=mf.pt(90),
+            max_height=mf.pt(220),
             width=FIELD_WIDTH,
             on_change=lambda e: self.refresh_preview(),
         )
@@ -153,15 +150,19 @@ class CardSettingsDialog(mf.Dialog):
             "", font_family=MONO, size=MONO_SIZE, selectable=True, color=MUTED
         )
         self.preview_box = mf.SquircleContainer(
-            padding=10,
-            border_radius=8,
-            bgcolor=mf.Colors.SURFACE_CONTAINER_HIGHEST,
+            padding=mf.SPACE_2,
+            border_radius=mf.RADIUS,
+            bgcolor=mf.LIGHT_COLORS.secondary,
             content=mf.Column(
                 [
-                    mf.Text("Resolved preview", size=10, color=MUTED),
+                    mf.Text(
+                        "Resolved preview",
+                        size=mf.FONT_SIZE_XS2,
+                        color=MUTED,
+                    ),
                     self.preview,
                 ],
-                spacing=4,
+                spacing=mf.SPACE_1,
                 tight=True,
             ),
         )
@@ -172,7 +173,7 @@ class CardSettingsDialog(mf.Dialog):
             title="Cannot save",
             description="",
         )
-        self.args_column = mf.Column(spacing=6, tight=True)
+        self.args_column = mf.Column(spacing=mf.SPACE_2, tight=True)
 
         body: list[mf.Control] = [self.error_alert]
         if running:
@@ -195,7 +196,7 @@ class CardSettingsDialog(mf.Dialog):
                         mf.Text("Arguments", weight=mf.FontWeight.BOLD),
                         mf.Text(
                             "referenced in commands as $name",
-                            size=11,
+                            size=mf.FONT_SIZE_XS,
                             color=MUTED,
                         ),
                         mf.Container(expand=True),
@@ -208,7 +209,7 @@ class CardSettingsDialog(mf.Dialog):
                             on_click=lambda e: self.add_row(),
                         ),
                     ],
-                    spacing=8,
+                    spacing=mf.SPACE_2,
                 ),
                 self.args_column,
                 self.cmd_field,
@@ -223,11 +224,11 @@ class CardSettingsDialog(mf.Dialog):
             description=f"Writes back to {settings_path}",
             content=_themed(
                 mf.Container(
-                    width=680,
-                    height=520,
+                    width=mf.pt(680),
+                    height=mf.pt(520),
                     content=mf.Column(
                         body,
-                        spacing=12,
+                        spacing=mf.SPACE_3,
                         tight=True,
                         scroll=mf.ScrollMode.AUTO,
                     ),
@@ -278,7 +279,7 @@ class CardSettingsDialog(mf.Dialog):
         )
         return mf.Row(
             [
-                mf.Container(width=150, content=key_field),
+                mf.Container(width=mf.pt(150), content=key_field),
                 mf.Text("=", color=MUTED),
                 mf.Container(
                     expand=True, content=self._build_arg_value(index, row)
@@ -287,12 +288,11 @@ class CardSettingsDialog(mf.Dialog):
                     key=f"card-settings:arg-remove:{index}",
                     icon=mf.LucideIcons.MINUS_CIRCLE,
                     variant=mf.ButtonVariant.GHOST,
-                    icon_size=18,
-                    tooltip="Remove",
+                    icon_size=mf.ICON_SIZE_SM,
                     on_click=lambda e, index=index: self.remove_row(index),
                 ),
             ],
-            spacing=8,
+            spacing=mf.SPACE_2,
             vertical_alignment=mf.CrossAxisAlignment.CENTER,
         )
 
@@ -330,14 +330,13 @@ class CardSettingsDialog(mf.Dialog):
                     key=f"card-settings:arg-browse:{index}",
                     icon=mf.LucideIcons.FOLDER_OPEN,
                     variant=mf.ButtonVariant.GHOST,
-                    icon_size=18,
-                    tooltip="Pick a folder",
+                    icon_size=mf.ICON_SIZE_SM,
                     on_click=lambda e, index=index: self.host_page.run_task(
                         self.browse, index
                     ),
                 ),
             ],
-            spacing=4,
+            spacing=mf.SPACE_1,
         )
 
     def _set(self, row: _ArgRow, attribute: str, value) -> None:
@@ -502,8 +501,10 @@ class AppSettingsDialog(mf.Dialog):
             return mf.Row(
                 [
                     mf.Container(
-                        width=110,
-                        content=mf.Text(label, size=11, color=MUTED),
+                        width=mf.pt(110),
+                        content=mf.Text(
+                            label, size=mf.FONT_SIZE_XS, color=MUTED
+                        ),
                     ),
                     mf.Text(
                         value,
@@ -512,11 +513,10 @@ class AppSettingsDialog(mf.Dialog):
                         selectable=True,
                         max_lines=1,
                         overflow=mf.TextOverflow.ELLIPSIS,
-                        tooltip=value,
                         expand=True,
                     ),
                 ],
-                spacing=8,
+                spacing=mf.SPACE_2,
             )
 
         super().__init__(
@@ -524,19 +524,19 @@ class AppSettingsDialog(mf.Dialog):
             title="Settings",
             content=_themed(
                 mf.Container(
-                    width=620,
+                    width=mf.pt(620),
                     content=mf.Column(
                         [
                             self._secret,
                             self._ip,
-                            mf.Separator(thickness=1, margin=0),
+                            mf.Separator(thickness=mf.BORDER_WIDTH, margin=0),
                             mf.Text("Files", weight=mf.FontWeight.BOLD),
                             path_line("settings", paths.settings_path),
                             path_line("run state", paths.state_path),
                             path_line("log", paths.log_path),
                             path_line("these settings", paths.app_settings_path),
                         ],
-                        spacing=10,
+                        spacing=mf.SPACE_3,
                         tight=True,
                         scroll=mf.ScrollMode.AUTO,
                     ),

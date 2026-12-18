@@ -96,9 +96,13 @@ Everything lives in Python, driven through [marioflet](https://github.com/likian
 so that the window can be operated by an agent (marionette) instead of a mouse.
 The UI is written against the `marioflet` component facade (`import marioflet
 as mf`): shadcn controls (`mf.Button`, `mf.Input`, `mf.Dialog`, …), the
-`mf.ShadcnTheme` wrapper and a few re-exported Flet layout primitives
-(`mf.Column`, `mf.Text`, …), so the Flet modules do not import `flet` or
-`flet_shadcn_ui` directly.
+`mf.ShadcnTheme` wrapper (Forui `fcbbbd` tokens: Mist + Blue, Inter, Large
+radius) and a few re-exported Flet layout primitives (`mf.Column`, `mf.Text`,
+…), so the Flet modules do not import `flet` or `flet_shadcn_ui` directly.
+Sizes, spacing and colors come from `mf` design tokens (`mf.pt`, `mf.RADIUS`,
+`mf.SPACE_*`, `mf.FONT_SIZE_*`, `mf.LIGHT_COLORS`). Following the marioflet
+tooltip policy, icon/button tooltips are avoided; controls and their states
+convey intent on their own.
 
 ```powershell
 cd C:\Likianta\workspace\dev.master.likianta\personalized-computer-settings
