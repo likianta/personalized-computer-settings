@@ -7,6 +7,8 @@ import os
 from datetime import datetime
 
 import marioflet as mf
+from mpm_flet_config import ArgKind
+from mpm_flet_config import CardArg
 from mpm_flet_config import ConfigStore
 from mpm_flet_config import TaskItem
 from mpm_flet_dialogs import AppSettingsDialog
@@ -27,8 +29,7 @@ MUTED = mf.LIGHT_COLORS.muted_foreground
 SUCCESS = mf.LIGHT_COLORS.success
 ERROR = mf.LIGHT_COLORS.destructive
 PRIMARY = mf.LIGHT_COLORS.primary
-CARD_MAX_WIDTH = 430
-CARD_HEIGHT = 180
+CARD_MIN_WIDTH = 320
 POLL_INTERVAL = 0.7
 
 
@@ -84,18 +85,20 @@ class MpmApp:
             visible=False,
             content=self.empty_text,
         )
-        self.grid = mf.GridView(
+        self.cards_column = mf.Column(
             expand=True,
-            max_extent=CARD_MAX_WIDTH,
-            child_aspect_ratio=CARD_MAX_WIDTH / CARD_HEIGHT,
+            scroll=mf.ScrollMode.AUTO,
             spacing=mf.SPACE_3,
-            run_spacing=mf.SPACE_3,
+        )
+        self.grid = mf.Container(
+            expand=True,
             padding=mf.Padding.only(
                 left=mf.SPACE_4,
                 top=mf.SPACE_3,
                 right=mf.SPACE_4,
                 bottom=mf.SPACE_3,
             ),
+            content=self.cards_column,
         )
         # Orphan bar + footer
         self.orphan_row = mf.Row(spacing=mf.SPACE_2, wrap=True)
@@ -160,6 +163,7 @@ class MpmApp:
                 ),
             )
         )
+        self.page.on_resize = lambda e: self.render()
         self.render()
 
     async def ticker(self) -> None:
@@ -251,13 +255,23 @@ class MpmApp:
 
         self.empty_box.visible = not items
         self.grid.visible = bool(items)
-        self.grid.controls = [
+        cols, card_width = self._card_layout()
+        cards = [
             self._build_card(
                 item,
                 self.procs.run_for(item.name),
                 self.procs.error_for(item.name),
+                card_width,
             )
             for item in items
+        ]
+        self.cards_column.controls = [
+            mf.Row(
+                cards[index : index + cols],
+                spacing=mf.SPACE_3,
+                vertical_alignment=mf.CrossAxisAlignment.START,
+            )
+            for index in range(0, len(cards), cols)
         ]
         self._render_orphans(items)
 
@@ -295,51 +309,160 @@ class MpmApp:
                 )
         self.orphan_row.controls = controls
 
+    def _card_layout(self) -> tuple[int, float]:
+        page_width = float(self.page.width or 1180)
+        usable = max(
+            240.0,
+            page_width - 2 * mf.SPACE_4 - mf.SCROLLBAR_GUTTER,
+        )
+        cols = max(
+            1,
+            int((usable + mf.SPACE_3) // (CARD_MIN_WIDTH + mf.SPACE_3)),
+        )
+        card_width = (usable - (cols - 1) * mf.SPACE_3) / cols
+        return cols, card_width
+
     def _build_card(
-        self, item: TaskItem, run: CardRun | None, error: str | None
+        self,
+        item: TaskItem,
+        run: CardRun | None,
+        error: str | None,
+        card_width: float,
     ) -> mf.Control:
         running = run is not None
+        body: list[mf.Control] = [
+            mf.Row(
+                [
+                    mf.Text(
+                        item.name,
+                        size=mf.FONT_SIZE_MD,
+                        weight=mf.FontWeight.BOLD,
+                        max_lines=2,
+                        overflow=mf.TextOverflow.ELLIPSIS,
+                        expand=True,
+                    ),
+                    self._status_pill(running),
+                ],
+                spacing=mf.SPACE_2,
+                vertical_alignment=mf.CrossAxisAlignment.START,
+                alignment=mf.MainAxisAlignment.SPACE_BETWEEN,
+            )
+        ]
+        meta = self._meta(run, error)
+        if meta is not None:
+            body.append(meta)
+        body.extend(self._arg_tuners(item))
+        body.append(
+            mf.Row(
+                [
+                    self._run_button(item, running),
+                    mf.IconButton(
+                        key=f"settings:{item.name}",
+                        icon=mf.LucideIcons.SETTINGS,
+                        variant=mf.ButtonVariant.OUTLINE,
+                        icon_size=mf.ICON_SIZE_SM,
+                        on_click=lambda e, item=item: (
+                            self.open_card_settings(item)
+                        ),
+                    ),
+                ],
+                spacing=mf.SPACE_2,
+            )
+        )
         return mf.Card(
+            width=card_width,
             padding=mf.Padding.all(mf.SPACE_3),
             content=mf.Column(
-                [
+                body,
+                spacing=mf.SPACE_2,
+                tight=True,
+                horizontal_alignment=mf.CrossAxisAlignment.STRETCH,
+            ),
+        )
+
+    def _arg_tuners(self, item: TaskItem) -> list[mf.Control]:
+        controls: list[mf.Control] = []
+        for arg in item.args:
+            key = f"arg:{item.name}:{arg.key}"
+            kind = arg.kind
+            if kind is ArgKind.TOGGLE:
+                controls.append(
                     mf.Row(
                         [
                             mf.Text(
-                                item.name,
-                                size=mf.FONT_SIZE_MD,
-                                weight=mf.FontWeight.BOLD,
-                                max_lines=2,
-                                overflow=mf.TextOverflow.ELLIPSIS,
+                                arg.key,
+                                size=mf.FONT_SIZE_XS,
+                                color=MUTED,
                                 expand=True,
                             ),
-                            self._status_pill(running),
-                        ],
-                        spacing=mf.SPACE_2,
-                        vertical_alignment=mf.CrossAxisAlignment.START,
-                        alignment=mf.MainAxisAlignment.SPACE_BETWEEN,
-                    ),
-                    self._meta(run, error),
-                    mf.Container(expand=True),
-                    mf.Row(
-                        [
-                            self._run_button(item, running),
-                            mf.IconButton(
-                                key=f"settings:{item.name}",
-                                icon=mf.LucideIcons.SETTINGS,
-                                variant=mf.ButtonVariant.OUTLINE,
-                                icon_size=mf.ICON_SIZE_SM,
-                                on_click=lambda e, item=item: (
-                                    self.open_card_settings(item)
+                            mf.Switch(
+                                key=key,
+                                value=bool(arg.value),
+                                on_change=lambda e, name=item.name, arg_key=arg.key, kind_=kind: self._on_arg_change(
+                                    name, arg_key, kind_, e.control.value
                                 ),
                             ),
                         ],
                         spacing=mf.SPACE_2,
+                        vertical_alignment=mf.CrossAxisAlignment.CENTER,
+                    )
+                )
+                continue
+            keyboard = (
+                mf.KeyboardType.NUMBER
+                if kind is ArgKind.NUMBER
+                else mf.KeyboardType.TEXT
+            )
+            controls.append(
+                mf.Input(
+                    key=key,
+                    label=arg.key,
+                    value=arg.text,
+                    keyboard_type=keyboard,
+                    on_change=lambda e, name=item.name, arg_key=arg.key, kind_=kind: self._on_arg_change(
+                        name, arg_key, kind_, e.control.value
                     ),
-                ],
-                spacing=mf.SPACE_2,
-            ),
+                )
+            )
+        return controls
+
+    def _on_arg_change(
+        self, card_name: str, arg_key: str, kind: ArgKind, value
+    ) -> None:
+        current = self.config.find_by_name(card_name)
+        if current is None:
+            return
+        if kind is ArgKind.TOGGLE:
+            typed: object = bool(value)
+        elif kind is ArgKind.NUMBER:
+            text = str(value or "").strip()
+            if not text.lstrip("-").isdigit() or text == "-":
+                return
+            typed = int(text)
+        else:
+            typed = str(value or "")
+        args = [
+            CardArg(
+                key=arg.key,
+                value=typed if arg.key == arg_key else arg.value,
+            )
+            for arg in current.args
+        ]
+        updated = TaskItem(
+            name=current.name,
+            cmds=list(current.cmds),
+            args=args,
+            cwd=current.cwd,
         )
+        try:
+            self.config.save_item(current.name, updated)
+        except Exception as exc:  # noqa: BLE001 - shown in footer
+            self.footer_state.value = str(exc)
+            self.footer_state.color = ERROR
+            try:
+                self.footer_state.update()
+            except RuntimeError:
+                pass
 
     def _status_pill(self, running: bool) -> mf.Control:
         # Opaque label on a light tint: the old 75%-opacity grey on a 12% tint
@@ -384,7 +507,7 @@ class MpmApp:
             on_click=lambda e, item=item: self.run_card(item),
         )
 
-    def _meta(self, run: CardRun | None, error: str | None) -> mf.Control:
+    def _meta(self, run: CardRun | None, error: str | None) -> mf.Control | None:
         if error is not None:
             return mf.Row(
                 [
@@ -404,11 +527,9 @@ class MpmApp:
                 ],
                 spacing=mf.SPACE_1,
             )
-        if run is not None:
-            text = f"since {_hhmm(run.started_at)} · pid {run.pid_text}"
-        else:
-            # The command and its working directory live in Card Settings only.
-            text = "—"
+        if run is None:
+            return None
+        text = f"since {_hhmm(run.started_at)} · pid {run.pid_text}"
         return mf.Text(
             text,
             size=mf.FONT_SIZE_XS,
@@ -420,7 +541,8 @@ class MpmApp:
     # --------------------------------------------------------------- actions
 
     def run_card(self, item: TaskItem) -> None:
-        self.procs.start(item)
+        latest = self.config.find_by_name(item.name) or item
+        self.procs.start(latest)
         self.render()
 
     def stop_card(self, name: str) -> None:
@@ -446,14 +568,15 @@ class MpmApp:
         return saved
 
     def open_card_settings(self, item: TaskItem) -> None:
+        latest = self.config.find_by_name(item.name) or item
         self.page.show_dialog(
             CardSettingsDialog(
                 page=self.page,
-                item=item,
-                running=self.procs.run_for(item.name) is not None,
+                item=latest,
+                running=self.procs.run_for(latest.name) is not None,
                 settings_path=str(self.paths.settings_path),
                 expander=self.procs.expand,
-                on_save=lambda updated, item=item: self.save_card(item, updated),
+                on_save=lambda updated, item=latest: self.save_card(item, updated),
             )
         )
 
