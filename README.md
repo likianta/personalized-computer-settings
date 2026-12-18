@@ -96,8 +96,8 @@ Everything lives in Python, driven through [marioflet](https://github.com/likian
 so that the window can be operated by an agent (marionette) instead of a mouse.
 The UI is written against the `marioflet` component facade (`import marioflet
 as mf`): shadcn controls (`mf.Button`, `mf.Input`, `mf.Dialog`, `mf.Sheet`,
-…), the `mf.ShadcnTheme` wrapper (Forui `fcbbbd` tokens: Mist + Blue, Large
-radius 20) and a few re-exported Flet layout primitives (`mf.Column`,
+…), the `mf.ShadcnTheme` wrapper (Forui `fcbbbd` tokens: Mist + Blue, shared
+radius 14) and a few re-exported Flet layout primitives (`mf.Column`,
 `mf.Text`, `mf.MonoText`, …), so the Flet modules do not import `flet` or
 `flet_shadcn_ui` directly. Sizes, spacing and colors come from `mf` design
 tokens (`mf.RADIUS`, `mf.SPACE_*`, `mf.FONT_SIZE_*`, `mf.LIGHT_COLORS`).

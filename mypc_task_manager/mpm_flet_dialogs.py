@@ -124,6 +124,7 @@ class CardSettingsDialog(mf.Sheet):
         self.cmd_field = mf.Textarea(
             key="card-settings:commands",
             value=item.cmd_text,
+            mono=True,
             label="Commands",
             description=(
                 "One command per line, run in order. Supports $args and "
@@ -242,6 +243,7 @@ class CardSettingsDialog(mf.Sheet):
                         key="card-settings:cancel",
                         content="Cancel",
                         variant=mf.ButtonVariant.OUTLINE,
+                        width=120,
                         on_click=lambda e: self.host_page.pop_dialog(),
                     )
                 ),
@@ -249,6 +251,7 @@ class CardSettingsDialog(mf.Sheet):
                     mf.Button(
                         key="card-settings:save",
                         content="Save",
+                        width=120,
                         on_click=lambda e: self.save(),
                     )
                 ),

@@ -20,7 +20,7 @@ mf.set_fonts(
     ui="HarmonyOS Sans SC Medium",
     mono="Paper Mono Medium",
     ui_fallbacks=["HarmonyOS Sans SC"],
-    mono_fallbacks=["Paper Mono", "Consolas"],
+    mono_fallbacks=["Paper Mono"],
 )
 
 MUTED = mf.LIGHT_COLORS.muted_foreground
@@ -353,7 +353,7 @@ class MpmApp:
                     ),
                     mf.Text(
                         "running" if running else "stopped",
-                        size=mf.FONT_SIZE_XS2,
+                        size=mf.FONT_SIZE_XS,
                         color=color,
                         weight=mf.FontWeight.BOLD,
                     ),
