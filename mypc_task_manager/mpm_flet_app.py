@@ -32,7 +32,7 @@ PRIMARY = mf.LIGHT_COLORS.primary
 # Forui Mist surface color (#F1F3F3); marioflet exposes it as `secondary`
 # (the same value is also shared by `muted` and `accent`).
 SURFACE = mf.LIGHT_COLORS.secondary
-CARD_MIN_WIDTH = 320
+CARD_MIN_WIDTH = 300
 POLL_INTERVAL = 0.7
 
 
@@ -90,7 +90,7 @@ class MpmApp:
         )
         self.cards_column = mf.Column(
             expand=True,
-            scroll=mf.ScrollMode.AUTO,
+            scroll=mf.ScrollMode.ALWAYS,
             spacing=mf.SPACE_3,
         )
         self.grid = mf.Container(
