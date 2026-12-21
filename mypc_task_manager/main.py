@@ -3,7 +3,7 @@
 Run it with marioflet (see the README):
 
     uv run python -m marioflet dev -p 8551 --ignore-dirs ..\\data \\
-        -b <marioflet>/bin/current mypc_task_manager/main.py
+        -b <marioflet>/bin mypc_task_manager/main.py
 """
 
 import marioflet as mf

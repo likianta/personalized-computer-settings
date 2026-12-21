@@ -58,7 +58,7 @@ Development with the marioflet debug client:
 ```powershell
 cd C:\Likianta\workspace\dev.master.likianta\personalized-computer-settings
 uv run python -m marioflet dev -p 8551 --ignore-dirs ..\data `
-  -b C:\Likianta\workspace\dev.master.likianta\marioflet\bin\current `
+  -b C:\Likianta\workspace\dev.master.likianta\marioflet\bin `
   mypc_task_manager/main.py
 ```
 

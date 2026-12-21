@@ -3,16 +3,14 @@
 *.iws
 
 /.*/
+/_temp.vbs
 /build/
-/config/*/*_user.yaml
-/config/keymap.ahk
-/config/user.yaml
+/data/mypc_settings/user.yaml
 /data/runtime.log
 /data/state.json
 /lib/
 /links/
 /mypc_task_manager/app_settings.json
-/_temp.vbs
 
 __pycache__/
 

@@ -8,7 +8,7 @@ ROOT = Path(__file__).resolve().parent
 
 
 def _build_root() -> str:
-    candidate = ROOT.parent.joinpath('marioflet', 'bin', 'current')
+    candidate = ROOT.parent.joinpath('marioflet', 'bin')
     if any(
         candidate.joinpath(mode, 'marioflet.exe').is_file()
         for mode in ('debug', 'release')

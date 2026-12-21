@@ -16,7 +16,7 @@ def preview_config(file: str) -> None:
 
 @cli.cmd()
 def setup(
-    file: str = 'config/default.yaml',
+    file: str = 'data/mypc_settings/system.yaml',
     overwrite_shortcuts: bool = False,
     clean_shortcuts: bool = False,
 ) -> None:
@@ -46,7 +46,7 @@ def setup(
 
 
 @cli.cmd()
-def update_environment(file: str = 'config/default.yaml') -> None:
+def update_environment(file: str = 'data/mypc_settings/system.yaml') -> None:
     from .windows_environment_settings import update_user_environment
 
     update_user_environment(load_config(file)['environment'])
