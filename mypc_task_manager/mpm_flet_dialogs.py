@@ -17,9 +17,6 @@ from mpm_flet_config import TaskItem
 from mpm_flet_paths import AppPaths
 from mpm_flet_paths import AppSettings
 
-MUTED = mf.LIGHT_COLORS.muted_foreground
-
-
 def _themed(control: mf.Control) -> mf.ShadcnTheme:
     """Dialogs render outside the main ShadcnTheme subtree, so re-apply it."""
     return mf.ShadcnTheme(content=control)
@@ -108,8 +105,10 @@ class CardSettingsDialog(mf.Sheet):
         settings_path: str,
         expander: Callable[[str, dict[str, str]], str],
         on_save: Callable[[TaskItem], TaskItem],
+        dark: bool = False,
     ) -> None:
         self.host_page = page
+        self.c = mf.DARK_COLORS if dark else mf.LIGHT_COLORS
         self.item = item
         self._expander = expander
         self._on_save = on_save
@@ -142,18 +141,18 @@ class CardSettingsDialog(mf.Sheet):
             on_change=lambda e: self.refresh_preview(),
         )
         self.preview = mf.MonoText(
-            "", size=mf.FONT_SIZE_XS, selectable=True, color=MUTED
+            "", size=mf.FONT_SIZE_XS, selectable=True, color=self.c.muted_foreground
         )
         self.preview_box = mf.SquircleContainer(
             padding=mf.SPACE_2,
             border_radius=mf.RADIUS,
-            bgcolor=mf.LIGHT_COLORS.secondary,
+            bgcolor=self.c.secondary,
             content=mf.Column(
                 [
                     mf.Text(
                         "Resolved preview",
                         size=mf.FONT_SIZE_XS2,
-                        color=MUTED,
+                        color=self.c.muted_foreground,
                     ),
                     self.preview,
                 ],
@@ -192,7 +191,7 @@ class CardSettingsDialog(mf.Sheet):
                         mf.Text(
                             "referenced in commands as $name",
                             size=mf.FONT_SIZE_XS,
-                            color=MUTED,
+                            color=self.c.muted_foreground,
                         ),
                         mf.Container(expand=True),
                         mf.Button(
@@ -214,7 +213,7 @@ class CardSettingsDialog(mf.Sheet):
         )
 
         super().__init__(
-            modal=True,
+            modal=False,
             side=mf.SheetSide.RIGHT,
             scrollable=False,
             title="Card settings",
@@ -286,7 +285,7 @@ class CardSettingsDialog(mf.Sheet):
         return mf.Row(
             [
                 mf.Container(width=150, content=key_field),
-                mf.Text("=", color=MUTED),
+                mf.Text("=", color=self.c.muted_foreground),
                 mf.Container(
                     expand=True, content=self._build_arg_value(index, row)
                 ),
@@ -485,8 +484,10 @@ class AppSettingsDialog(mf.Dialog):
         page: mf.Page,
         settings: AppSettings,
         paths: AppPaths,
+        dark: bool = False,
     ) -> None:
         self.host_page = page
+        self.c = mf.DARK_COLORS if dark else mf.LIGHT_COLORS
         self._settings = settings
         self._secret = mf.Input(
             key="app-settings:secret",
@@ -509,7 +510,7 @@ class AppSettingsDialog(mf.Dialog):
                     mf.Container(
                         width=110,
                         content=mf.Text(
-                            label, size=mf.FONT_SIZE_XS, color=MUTED
+                            label, size=mf.FONT_SIZE_XS, color=self.c.muted_foreground
                         ),
                     ),
                     mf.MonoText(
@@ -525,7 +526,7 @@ class AppSettingsDialog(mf.Dialog):
             )
 
         super().__init__(
-            modal=True,
+            modal=False,
             title="Settings",
             content=_themed(
                 mf.Container(

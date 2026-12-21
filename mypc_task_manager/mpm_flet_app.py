@@ -215,8 +215,8 @@ class MpmApp:
     # ------------------------------------------------------------- chrome
 
     def _build_header(self) -> mf.Control:
-        hover_bg = mf.Colors.with_opacity(0.08, self.c.foreground)
         return mf.Container(
+            bgcolor=self.c.background,
             padding=mf.Padding.only(
                 left=mf.SPACE_4,
                 top=mf.SPACE_2,
@@ -228,7 +228,9 @@ class MpmApp:
                     mf.Icon(
                         mf.LucideIcons.LAYOUT_DASHBOARD,
                         size=mf.ICON_SIZE_MD,
-                        color=self.c.primary,
+                        color=(
+                            self.c.foreground if self.dark else self.c.primary
+                        ),
                     ),
                     mf.Text(
                         "MyPC Task Manager",
@@ -244,8 +246,6 @@ class MpmApp:
                         leading=mf.LucideIcons.REFRESH_CW,
                         variant=mf.ButtonVariant.GHOST,
                         size=mf.ButtonSize.SM,
-                        hover_bgcolor=hover_bg,
-                        hover_color=self.c.foreground,
                         on_click=lambda e: self.reload_settings(),
                     ),
                     mf.Button(
@@ -254,8 +254,6 @@ class MpmApp:
                         leading=mf.LucideIcons.FOLDER_OPEN,
                         variant=mf.ButtonVariant.GHOST,
                         size=mf.ButtonSize.SM,
-                        hover_bgcolor=hover_bg,
-                        hover_color=self.c.foreground,
                         on_click=lambda e: self.open_data_file(),
                     ),
                     mf.IconButton(
@@ -267,7 +265,7 @@ class MpmApp:
                         ),
                         variant=mf.ButtonVariant.GHOST,
                         icon_size=mf.ICON_SIZE_SM,
-                        hover_bgcolor=hover_bg,
+                        hover_bgcolor=self.c.accent,
                         on_click=lambda e: self.toggle_theme(),
                     ),
                     mf.IconButton(
@@ -275,7 +273,7 @@ class MpmApp:
                         icon=mf.LucideIcons.SETTINGS,
                         variant=mf.ButtonVariant.GHOST,
                         icon_size=mf.ICON_SIZE_SM,
-                        hover_bgcolor=hover_bg,
+                        hover_bgcolor=self.c.accent,
                         on_click=lambda e: self.open_settings(),
                     ),
                 ],
@@ -737,12 +735,15 @@ class MpmApp:
                 settings_path=str(self.paths.settings_path),
                 expander=self.procs.expand,
                 on_save=lambda updated, item=latest: self.save_card(item, updated),
+                dark=self.dark,
             )
         )
 
     def open_settings(self) -> None:
         self.page.show_dialog(
-            AppSettingsDialog(self.page, self.settings, self.paths)
+            AppSettingsDialog(
+                self.page, self.settings, self.paths, dark=self.dark
+            )
         )
 
 
