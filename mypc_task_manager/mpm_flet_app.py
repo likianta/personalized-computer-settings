@@ -7,6 +7,10 @@ import os
 from datetime import datetime
 
 import marioflet as mf
+from watchdog.events import FileSystemEvent
+from watchdog.events import FileSystemEventHandler
+from watchdog.observers import Observer
+
 from mpm_flet_config import ArgKind
 from mpm_flet_config import CardArg
 from mpm_flet_config import ConfigStore
@@ -26,7 +30,28 @@ mf.set_fonts(
 )
 
 CARD_MIN_WIDTH = 300
-POLL_INTERVAL = 0.7
+PROCESS_POLL_INTERVAL = 0.7
+
+
+class _SettingsEventHandler(FileSystemEventHandler):
+    """Turns watchdog events for the settings file into one callback."""
+
+    def __init__(self, target, on_change) -> None:
+        super().__init__()
+        self._target = os.path.normcase(os.path.abspath(str(target)))
+        self._on_change = on_change
+
+    def on_any_event(self, event: FileSystemEvent) -> None:
+        if event.is_directory:
+            return
+        paths = (
+            getattr(event, "src_path", ""),
+            getattr(event, "dest_path", ""),
+        )
+        for path in paths:
+            if path and os.path.normcase(os.path.abspath(path)) == self._target:
+                self._on_change()
+                return
 
 
 def _hhmm(value: datetime) -> str:
@@ -48,6 +73,9 @@ class MpmApp:
         self.procs = ProcessController(paths, self.settings)
         self.dark = False
         self.c = mf.LIGHT_COLORS
+        self._loop: asyncio.AbstractEventLoop | None = None
+        self._config_changed = asyncio.Event()
+        self._watcher: Observer | None = None
 
         # Header
         self.count_text = mf.Text(
@@ -200,17 +228,59 @@ class MpmApp:
         self.page.add(self._build_root())
         self.render()
 
+    def _notify_config_changed(self) -> None:
+        loop = self._loop
+        if loop is None or loop.is_closed():
+            return
+        loop.call_soon_threadsafe(self._config_changed.set)
+
+    def _start_watcher(self) -> None:
+        data_dir = self.paths.data_dir
+        data_dir.mkdir(parents=True, exist_ok=True)
+        handler = _SettingsEventHandler(
+            self.paths.settings_path, self._notify_config_changed
+        )
+        observer = Observer()
+        observer.schedule(handler, str(data_dir), recursive=False)
+        observer.start()
+        self._watcher = observer
+
+    def _stop_watcher(self) -> None:
+        observer = self._watcher
+        self._watcher = None
+        if observer is None:
+            return
+        observer.stop()
+        observer.join(timeout=2)
+
     async def ticker(self) -> None:
-        """Keeps the grid in sync with config.yaml and the running processes."""
-        while True:
-            await asyncio.sleep(POLL_INTERVAL)
-            try:
-                config_changed = self.config.reload()
-                procs_changed = self.procs.poll()
-                if config_changed or procs_changed:
-                    self.render()
-            except Exception:  # noqa: BLE001 - the session may be gone
-                return
+        """Syncs the grid with settings edits (watchdog) and process state."""
+        self._loop = asyncio.get_running_loop()
+        try:
+            self._start_watcher()
+        except Exception:  # noqa: BLE001 - keep running without file events
+            self._watcher = None
+        try:
+            while True:
+                config_event = False
+                try:
+                    await asyncio.wait_for(
+                        self._config_changed.wait(),
+                        timeout=PROCESS_POLL_INTERVAL,
+                    )
+                    self._config_changed.clear()
+                    config_event = True
+                except asyncio.TimeoutError:
+                    pass
+                try:
+                    config_changed = config_event and self.config.reload()
+                    procs_changed = self.procs.poll()
+                    if config_changed or procs_changed:
+                        self.render()
+                except Exception:  # noqa: BLE001 - the session may be gone
+                    return
+        finally:
+            self._stop_watcher()
 
     # ------------------------------------------------------------- chrome
 
@@ -240,14 +310,6 @@ class MpmApp:
                     self.count_text,
                     self.running_pill,
                     mf.Container(expand=True),
-                    mf.Button(
-                        key="header:reload",
-                        content="Reload",
-                        leading=mf.LucideIcons.REFRESH_CW,
-                        variant=mf.ButtonVariant.GHOST,
-                        size=mf.ButtonSize.SM,
-                        on_click=lambda e: self.reload_settings(),
-                    ),
                     mf.Button(
                         key="header:open-config",
                         content="Open data",
@@ -705,10 +767,6 @@ class MpmApp:
 
     def stop_card(self, name: str) -> None:
         self.procs.stop(name)
-        self.render()
-
-    def reload_settings(self) -> None:
-        self.config.reload(force=True)
         self.render()
 
     def open_data_file(self) -> None:

@@ -393,27 +393,32 @@ class ProcessController:
     # ---------------------------------------------------------------- expand
 
     def expand(self, expr: str, args: dict[str, str]) -> str:
-        """Expands `$args` and the legacy `<tag>` placeholders.
+        """Expands `$name` arguments and implicit variables.
 
-        `$name` is only replaced when `name` is declared in the card's `args`,
-        so a stray `$` inside a command stays untouched. The `$args` pass runs
-        first, which lets an argument value use `<tags>` itself.
+        Explicit card `args` win over implicit variables, which are either
+        built into MPM (e.g. `$python`, `$bore`, `$likianta`) or read from
+        `os.environ`. An explicit value may reference implicit variables
+        itself. An unknown `$name` is left untouched, so a stray `$` inside
+        a command stays literal.
         """
-        import re
+        return self._expand(expr, args, frozenset())
 
-        with_args = re.sub(
-            r"\$(\w+)",
-            lambda m: args.get(m.group(1), m.group(0)),
-            expr,
-        )
+    def _expand(
+        self, expr: str, args: dict[str, str], seen: frozenset[str]
+    ) -> str:
+        def replace(match: "re.Match[str]") -> str:
+            name = match.group(1)
+            if name in args:
+                if name in seen:
+                    return match.group(0)
+                return self._expand(str(args[name]), args, seen | {name})
+            value = self._implicit_value(name)
+            return match.group(0) if value is None else value
 
-        def tag(match: "re.Match[str]") -> str:
-            return self._tag_value(match.group(1))
+        return re.sub(r"\$(\w+)", replace, expr)
 
-        return re.sub(r"<(\w+)>", tag, with_args)
-
-    def _tag_value(self, tag: str) -> str:
-        if tag == "bore":
+    def _implicit_value(self, name: str) -> str | None:
+        if name == "bore":
             secret = self.settings.bore_secret.strip()
             if not secret:
                 raise ConfigError(
@@ -421,32 +426,34 @@ class ProcessController:
                     "or set the BORE_SECRET environment variable."
                 )
             return f"bore local -s {secret} -t {self.settings.bore_ip}"
-        if tag == "ip":
+        if name == "ip":
             return self._wifi_ip()
-        if tag == "likianta":
+        if name == "likianta":
             return "C:/Likianta"
-        if tag == "por":
+        if name == "por":
             return "poetry run"
-        if tag == "pox":
+        if name == "pox":
             return "poetry run python"
-        if tag in ("py", "python"):
+        if name in ("py", "python"):
             return "python"
-        if tag == "strun":
+        if name == "strun":
             return (
                 "uv run --no-sync --frozen streamlit run "
                 "--browser.gatherUsageStats false --runner.magicEnabled false "
                 "--server.headless true --server.port"
             )
-        if tag == "strun_old":
+        if name == "strun_old":
             return (
                 "poetry run -- streamlit run "
                 "--browser.gatherUsageStats false --runner.magicEnabled false "
                 "--server.headless true --server.port"
             )
-        raise ConfigError(
-            f"Unknown placeholder <{tag}> (supported: <bore> <ip> <likianta> "
-            "<por> <pox> <py> <python> <strun> <strun_old>)."
-        )
+        if name in os.environ:
+            return os.environ[name]
+        upper = name.upper()
+        if upper in os.environ:
+            return os.environ[upper]
+        return None
 
     def _wifi_ip(self) -> str:
         if self._cached_ip:

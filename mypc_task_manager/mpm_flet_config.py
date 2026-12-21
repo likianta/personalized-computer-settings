@@ -54,7 +54,7 @@ class CardArg:
         if isinstance(self.value, int):
             return ArgKind.NUMBER
         text = str(self.value)
-        if text.startswith("<") or "/" in text or "\\" in text:
+        if text.startswith("$") or "/" in text or "\\" in text:
             return ArgKind.PATH
         return ArgKind.TEXT
 

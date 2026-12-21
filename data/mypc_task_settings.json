@@ -7,29 +7,29 @@
         "port": 2163
       },
       "cmd": [
-        "<strun> $port src/file_sync_pro/ui_st/app.py",
-        "<bore> -p $port $port"
+        "$strun $port src/file_sync_pro/ui_st/app.py",
+        "$bore -p $port $port"
       ],
-      "cwd": "<likianta>/workspace/dev.master.likianta/file-sync-pro"
+      "cwd": "$likianta/workspace/dev.master.likianta/file-sync-pro"
     },
     {
       "name": "Local Web Send",
       "args": {
         "port": 2017,
-        "home": "<likianta>"
+        "home": "$likianta"
       },
       "cmd": [
         "npm start -- --home $home",
-        "<bore> -p $port $port"
+        "$bore -p $port $port"
       ],
-      "cwd": "<likianta>/workspace/dev.master.likianta/local-web-send"
+      "cwd": "$likianta/workspace/dev.master.likianta/local-web-send"
     },
     {
       "name": "Make Symlink",
       "cmd": [
-        "<python> -m projects.mklink_gui.app"
+        "$python -m projects.mklink_gui.app"
       ],
-      "cwd": "<likianta>/workspace/dev.master.likianta/mini-toolbox"
+      "cwd": "$likianta/workspace/dev.master.likianta/mini-toolbox"
     },
     {
       "name": "Markdown Image Base64",
@@ -37,9 +37,9 @@
         "port": 2165
       },
       "cmd": [
-        "<strun_old> $port src/markdown_image_base64/md_img_b64/ui.py"
+        "$strun_old $port src/markdown_image_base64/md_img_b64/ui.py"
       ],
-      "cwd": "<likianta>/workspace/dev.master.likianta/markdown-toolset"
+      "cwd": "$likianta/workspace/dev.master.likianta/markdown-toolset"
     },
     {
       "name": "Markdown Image Paste",
@@ -47,19 +47,19 @@
         "port": 2164
       },
       "cmd": [
-        "<strun> $port src/markdown_image_paste/md_img_paste/app_st.py"
+        "$strun $port src/markdown_image_paste/md_img_paste/app_st.py"
       ],
-      "cwd": "<likianta>/workspace/dev.master.likianta/markdown-toolset"
+      "cwd": "$likianta/workspace/dev.master.likianta/markdown-toolset"
     },
     {
-      "name": "Reverse Proxy 2131",
+      "name": "Private PyPI Proxy (2131)",
       "args": {
         "port": 2131
       },
       "cmd": [
-        "<python> src/dev_dist/proxy.py $port"
+        "$python src/dev_dist/proxy.py $port"
       ],
-      "cwd": "<likianta>/workspace/dev.master.likianta/likianta-domain"
+      "cwd": "$likianta/workspace/dev.master.likianta/likianta-domain"
     },
     {
       "name": "RTMP Server",
@@ -67,10 +67,10 @@
         "port": 2014
       },
       "cmd": [
-        "<pox> projects/rtmp_server/server.py",
-        "<bore> -p $port $port"
+        "$pox projects/rtmp_server/server.py",
+        "$bore -p $port $port"
       ],
-      "cwd": "<likianta>/workspace/dev.master.likianta/mini-toolbox"
+      "cwd": "$likianta/workspace/dev.master.likianta/mini-toolbox"
     },
     {
       "name": "Rustdesk & Subnetdesk (Work PC)",
@@ -79,8 +79,8 @@
         "subnet_port": 2174
       },
       "cmd": [
-        "<bore> -p $port $port",
-        "<bore> -p $subnet_port $subnet_port"
+        "$bore -p $port $port",
+        "$bore -p $subnet_port $subnet_port"
       ]
     },
     {
@@ -91,15 +91,15 @@
         "reqlock_port": 2133
       },
       "cmd": [
-        "<python> -m src.pyproject_manager_sc.app",
-        "<python> -m http.server $dev_dist_port -d ../likianta-domain/data/dev_dist",
+        "$python -m src.pyproject_manager_sc.app",
+        "$python -m http.server $dev_dist_port -d ../likianta-domain/data/dev_dist",
         "dufs --allow-upload --allow-search --allow-symlink -p $dufs_port ../likianta-domain/data/dev_dist",
-        "<python> -m http.server $reqlock_port -d ../likianta-domain/data/reqlock",
-        "<bore> -p $dev_dist_port $dev_dist_port",
-        "<bore> -p $dufs_port $dufs_port",
-        "<bore> -p $reqlock_port $reqlock_port"
+        "$python -m http.server $reqlock_port -d ../likianta-domain/data/reqlock",
+        "$bore -p $dev_dist_port $dev_dist_port",
+        "$bore -p $dufs_port $dufs_port",
+        "$bore -p $reqlock_port $reqlock_port"
       ],
-      "cwd": "<likianta>/workspace/dev.master.likianta/pyproject-manager"
+      "cwd": "$likianta/workspace/dev.master.likianta/pyproject-manager"
     },
     {
       "name": "Temp Share Anything",
@@ -109,9 +109,9 @@
         "dir": "C:/Likianta/temp/2026-12"
       },
       "cmd": [
-        "<python> src/temp_share/main.py $port -s $bore_secret $dir"
+        "$python src/temp_share/main.py $port -s $bore_secret $dir"
       ],
-      "cwd": "<likianta>/workspace/dev.master.likianta/likianta-domain"
+      "cwd": "$likianta/workspace/dev.master.likianta/likianta-domain"
     },
     {
       "name": "TeslaMate",
@@ -119,7 +119,7 @@
         "port": 2004
       },
       "cmd": [
-        "<bore> -p $port $port"
+        "$bore -p $port $port"
       ]
     }
   ]

@@ -48,18 +48,18 @@ def _pick_folder(initial: str) -> str:
 
 
 def _to_store_path(path: str) -> str:
-    """Rewrites `C:\\Likianta\\...` to the `<likianta>/...` store form."""
+    """Rewrites `C:\\Likianta\\...` to the `$likianta/...` store form."""
     out = path.replace("\\", "/")
     lower = out.lower()
     if lower == "c:/likianta" or lower.startswith("c:/likianta/"):
-        return "<likianta>" + out[len("c:/likianta") :]
+        return "$likianta" + out[len("c:/likianta") :]
     return out
 
 
 def _to_physical_path(expr: str) -> str:
     """Best effort expansion; only used to seed the folder picker."""
-    out = expr.replace("<likianta>", "C:/Likianta")
-    return re.sub(r"<\w+>", "", out).strip()
+    out = re.sub(r"\$likianta\b", "C:/Likianta", expr, flags=re.IGNORECASE)
+    return re.sub(r"\$\w+", "", out).strip()
 
 
 @dataclass
@@ -127,7 +127,7 @@ class CardSettingsDialog(mf.Sheet):
             label="Commands",
             description=(
                 "One command per line, run in order. Supports $args and "
-                "<strun> <bore> <python> ... placeholders"
+                "implicit variables like $strun $bore $python ..."
             ),
             min_height=90,
             max_height=220,
@@ -137,7 +137,7 @@ class CardSettingsDialog(mf.Sheet):
             key="card-settings:cwd",
             value=item.cwd or "",
             label="Working directory",
-            placeholder="e.g. <likianta>/temp/2026-12",
+            placeholder="e.g. $likianta/temp/2026-12",
             on_change=lambda e: self.refresh_preview(),
         )
         self.preview = mf.MonoText(
@@ -319,7 +319,7 @@ class CardSettingsDialog(mf.Sheet):
             value=row.text,
             placeholder={
                 ArgKind.NUMBER: "2163",
-                ArgKind.PATH: "<likianta>/temp/2026-12",
+                ArgKind.PATH: "$likianta/temp/2026-12",
             }.get(row.kind, "value"),
             keyboard_type=mf.KeyboardType.NUMBER
             if row.kind is ArgKind.NUMBER
@@ -413,7 +413,7 @@ class CardSettingsDialog(mf.Sheet):
         text = "\n".join(lines) if lines else "(empty)"
         if unresolved:
             text += (
-                "\n\nNot declared in Arguments, so kept literally: "
+                "\n\nUnresolved variables (kept literally): "
                 + ", ".join(f"${name}" for name in unresolved)
             )
         if failure:
@@ -492,7 +492,7 @@ class AppSettingsDialog(mf.Dialog):
         self._secret = mf.Input(
             key="app-settings:secret",
             value=settings.bore_secret,
-            label="bore secret (for <bore>)",
+            label="bore secret (for $bore)",
             description="Leave empty to use the BORE_SECRET env variable",
         )
         self._ip = mf.Input(
