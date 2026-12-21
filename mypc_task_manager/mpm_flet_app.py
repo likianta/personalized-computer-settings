@@ -25,15 +25,6 @@ mf.set_fonts(
     mono_fallbacks=["Paper Mono"],
 )
 
-MUTED = mf.LIGHT_COLORS.muted_foreground
-SUCCESS = mf.LIGHT_COLORS.success
-ERROR = mf.LIGHT_COLORS.destructive
-PRIMARY = mf.LIGHT_COLORS.primary
-# Forui Mist surface color (#F1F3F3); marioflet exposes it as `secondary`
-# (the same value is also shared by `muted` and `accent`).
-SURFACE = mf.LIGHT_COLORS.secondary
-FOREGROUND = mf.LIGHT_COLORS.foreground
-TOOLBAR_HOVER = mf.Colors.with_opacity(0.08, mf.Colors.BLACK)
 CARD_MIN_WIDTH = 300
 POLL_INTERVAL = 0.7
 
@@ -55,17 +46,24 @@ class MpmApp:
         self.settings = AppSettings(paths)
         self.config = ConfigStore(paths)
         self.procs = ProcessController(paths, self.settings)
+        self.dark = False
+        self.c = mf.LIGHT_COLORS
 
         # Header
-        self.count_text = mf.Text("", size=mf.FONT_SIZE_XS, color=MUTED)
+        self.count_text = mf.Text(
+            "", size=mf.FONT_SIZE_XS, color=self.c.muted_foreground
+        )
         self.running_pill_text = mf.Text(
-            "", size=mf.FONT_SIZE_XS2, color=SUCCESS, weight=mf.FontWeight.BOLD
+            "",
+            size=mf.FONT_SIZE_XS2,
+            color=self.c.success,
+            weight=mf.FontWeight.BOLD,
         )
         self.running_pill = mf.Badge(
             visible=False,
             content=self.running_pill_text,
-            bgcolor=mf.Colors.with_opacity(0.14, SUCCESS),
-            color=SUCCESS,
+            bgcolor=mf.Colors.with_opacity(0.14, self.c.success),
+            color=self.c.success,
         )
         # Banner / body
         self.banner_text = mf.Text("", size=mf.FONT_SIZE_XS)
@@ -107,26 +105,23 @@ class MpmApp:
         )
         # Orphan bar + footer
         self.orphan_row = mf.Row(spacing=mf.SPACE_2, wrap=True)
+        self.orphan_icon = mf.Icon(
+            mf.LucideIcons.TRIANGLE_ALERT,
+            size=mf.ICON_SIZE_SM,
+            color=self.c.destructive,
+        )
         self.orphan_bar = mf.Container(
             visible=False,
-            bgcolor=mf.Colors.TERTIARY_CONTAINER,
+            bgcolor=mf.Colors.with_opacity(0.14, self.c.destructive),
             padding=mf.Padding.symmetric(
                 horizontal=mf.SPACE_4, vertical=mf.SPACE_2
             ),
             content=mf.Row(
-                [
-                    mf.Icon(
-                        mf.LucideIcons.TRIANGLE_ALERT,
-                        size=mf.ICON_SIZE_SM,
-                        color=mf.Colors.ON_TERTIARY_CONTAINER,
-                    ),
-                    self.orphan_row,
-                ],
-                spacing=mf.SPACE_2,
+                [self.orphan_icon, self.orphan_row], spacing=mf.SPACE_2
             ),
         )
         self.footer_state = mf.Text(
-            "", size=mf.FONT_SIZE_XS, color=MUTED, max_lines=1
+            "", size=mf.FONT_SIZE_XS, color=self.c.muted_foreground, max_lines=1
         )
 
     # ------------------------------------------------------------------- boot
@@ -134,10 +129,11 @@ class MpmApp:
     def boot(self) -> None:
         self.page.title = "MyPC Task Manager"
         self.page.theme = mf.PageTheme(
-            color_scheme_seed=PRIMARY,
+            color_scheme_seed=self.c.primary,
             font_family=mf.ui_font() or None,
             use_material3=True,
         )
+        self.page.theme_mode = mf.ThemeMode.LIGHT
         self.page.padding = 0
         self.page.spacing = 0
 
@@ -145,38 +141,63 @@ class MpmApp:
         self.procs.init()
         self.config.reload(force=True)
 
-        self.page.add(
-            mf.ShadcnTheme(
-                expand=True,
-                content=mf.Container(
-                    expand=True,
-                    bgcolor=SURFACE,
-                    content=mf.Column(
-                        [
-                            self._build_header(),
-                            mf.Separator(
-                                thickness=mf.BORDER_WIDTH,
-                                margin=0,
-                                color=mf.LIGHT_COLORS.border,
-                            ),
-                            self.banner,
-                            self.grid,
-                            self.empty_box,
-                            self.orphan_bar,
-                            mf.Separator(
-                                thickness=mf.BORDER_WIDTH,
-                                margin=0,
-                                color=mf.LIGHT_COLORS.border,
-                            ),
-                            self._build_footer(),
-                        ],
-                        spacing=0,
-                        expand=True,
-                    ),
-                ),
-            )
-        )
+        self.page.add(self._build_root())
         self.page.on_resize = lambda e: self.render()
+        self.render()
+
+    def _build_root(self) -> mf.ShadcnTheme:
+        return mf.ShadcnTheme(
+            expand=True,
+            content=mf.Container(
+                expand=True,
+                bgcolor=self.c.secondary,
+                content=mf.Column(
+                    [
+                        self._build_header(),
+                        mf.Separator(
+                            thickness=mf.BORDER_WIDTH,
+                            margin=0,
+                            color=self.c.border,
+                        ),
+                        self.banner,
+                        self.grid,
+                        self.empty_box,
+                        self.orphan_bar,
+                        mf.Separator(
+                            thickness=mf.BORDER_WIDTH,
+                            margin=0,
+                            color=self.c.border,
+                        ),
+                        self._build_footer(),
+                    ],
+                    spacing=0,
+                    expand=True,
+                ),
+            ),
+        )
+
+    def _apply_palette(self) -> None:
+        self.c = mf.DARK_COLORS if self.dark else mf.LIGHT_COLORS
+        self.count_text.color = self.c.muted_foreground
+        self.running_pill_text.color = self.c.success
+        self.running_pill.bgcolor = mf.Colors.with_opacity(
+            0.14, self.c.success
+        )
+        self.running_pill.color = self.c.success
+        self.orphan_bar.bgcolor = mf.Colors.with_opacity(
+            0.14, self.c.destructive
+        )
+        self.orphan_icon.color = self.c.destructive
+        self.footer_state.color = self.c.muted_foreground
+
+    def toggle_theme(self) -> None:
+        self.dark = not self.dark
+        self._apply_palette()
+        self.page.theme_mode = (
+            mf.ThemeMode.DARK if self.dark else mf.ThemeMode.LIGHT
+        )
+        self.page.controls.clear()
+        self.page.add(self._build_root())
         self.render()
 
     async def ticker(self) -> None:
@@ -194,6 +215,7 @@ class MpmApp:
     # ------------------------------------------------------------- chrome
 
     def _build_header(self) -> mf.Control:
+        hover_bg = mf.Colors.with_opacity(0.08, self.c.foreground)
         return mf.Container(
             padding=mf.Padding.only(
                 left=mf.SPACE_4,
@@ -206,7 +228,7 @@ class MpmApp:
                     mf.Icon(
                         mf.LucideIcons.LAYOUT_DASHBOARD,
                         size=mf.ICON_SIZE_MD,
-                        color=PRIMARY,
+                        color=self.c.primary,
                     ),
                     mf.Text(
                         "MyPC Task Manager",
@@ -222,7 +244,8 @@ class MpmApp:
                         leading=mf.LucideIcons.REFRESH_CW,
                         variant=mf.ButtonVariant.GHOST,
                         size=mf.ButtonSize.SM,
-                        hover_bgcolor=TOOLBAR_HOVER,
+                        hover_bgcolor=hover_bg,
+                        hover_color=self.c.foreground,
                         on_click=lambda e: self.reload_settings(),
                     ),
                     mf.Button(
@@ -231,15 +254,28 @@ class MpmApp:
                         leading=mf.LucideIcons.FOLDER_OPEN,
                         variant=mf.ButtonVariant.GHOST,
                         size=mf.ButtonSize.SM,
-                        hover_bgcolor=TOOLBAR_HOVER,
+                        hover_bgcolor=hover_bg,
+                        hover_color=self.c.foreground,
                         on_click=lambda e: self.open_data_file(),
+                    ),
+                    mf.IconButton(
+                        key="header:theme",
+                        icon=(
+                            mf.LucideIcons.SUN
+                            if self.dark
+                            else mf.LucideIcons.MOON
+                        ),
+                        variant=mf.ButtonVariant.GHOST,
+                        icon_size=mf.ICON_SIZE_SM,
+                        hover_bgcolor=hover_bg,
+                        on_click=lambda e: self.toggle_theme(),
                     ),
                     mf.IconButton(
                         key="header:settings",
                         icon=mf.LucideIcons.SETTINGS,
                         variant=mf.ButtonVariant.GHOST,
                         icon_size=mf.ICON_SIZE_SM,
-                        hover_bgcolor=TOOLBAR_HOVER,
+                        hover_bgcolor=hover_bg,
                         on_click=lambda e: self.open_settings(),
                     ),
                 ],
@@ -304,10 +340,10 @@ class MpmApp:
         synced = self.config.synced_at
         if self.procs.last_error:
             self.footer_state.value = self.procs.last_error
-            self.footer_state.color = ERROR
+            self.footer_state.color = self.c.destructive
         elif synced is not None:
             self.footer_state.value = f"auto-synced {_hhmmss(synced)}"
-            self.footer_state.color = MUTED
+            self.footer_state.color = self.c.muted_foreground
         else:
             self.footer_state.value = ""
         self.page.update()
@@ -321,7 +357,7 @@ class MpmApp:
                 mf.Text(
                     f"{len(orphans)} running session(s) without a matching card:",
                     size=mf.FONT_SIZE_XS,
-                    color=mf.Colors.ON_TERTIARY_CONTAINER,
+                    color=self.c.destructive,
                 )
             )
             for name in orphans:
@@ -399,8 +435,8 @@ class MpmApp:
                         icon=mf.LucideIcons.SETTINGS,
                         variant=mf.ButtonVariant.OUTLINE,
                         icon_size=mf.ICON_SIZE_SM,
-                        color=FOREGROUND,
-                        hover_color=FOREGROUND,
+                        color=self.c.foreground,
+                        hover_color=self.c.foreground,
                         on_click=lambda e, item=item: (
                             self.open_card_settings(item)
                         ),
@@ -432,7 +468,7 @@ class MpmApp:
                             mf.Text(
                                 arg.key,
                                 size=mf.FONT_SIZE_XS,
-                                color=MUTED,
+                                color=self.c.muted_foreground,
                                 expand=True,
                             ),
                             mf.Switch(
@@ -498,7 +534,7 @@ class MpmApp:
             self.config.save_item(current.name, updated)
         except Exception as exc:  # noqa: BLE001 - shown in footer
             self.footer_state.value = str(exc)
-            self.footer_state.color = ERROR
+            self.footer_state.color = self.c.destructive
             try:
                 self.footer_state.update()
             except RuntimeError:
@@ -507,7 +543,7 @@ class MpmApp:
     def _status_pill(self, running: bool) -> mf.Control:
         # Opaque label on a light tint: the old 75%-opacity grey on a 12% tint
         # of itself was too close to its own background to read comfortably.
-        color = SUCCESS if running else MUTED
+        color = self.c.success if running else self.c.muted_foreground
         return mf.Badge(
             content=mf.Row(
                 [
@@ -554,12 +590,12 @@ class MpmApp:
                     mf.Icon(
                         mf.LucideIcons.CIRCLE_ALERT,
                         size=mf.ICON_SIZE_SM,
-                        color=ERROR,
+                        color=self.c.destructive,
                     ),
                     mf.Text(
                         error,
                         size=mf.FONT_SIZE_XS,
-                        color=ERROR,
+                        color=self.c.destructive,
                         max_lines=1,
                         overflow=mf.TextOverflow.ELLIPSIS,
                         expand=True,
@@ -580,8 +616,8 @@ class MpmApp:
                 icon=mf.LucideIcons.INFO,
                 variant=mf.ButtonVariant.OUTLINE,
                 icon_size=mf.ICON_SIZE_SM,
-                color=FOREGROUND,
-                hover_color=FOREGROUND,
+                color=self.c.foreground,
+                hover_color=self.c.foreground,
                 on_click=lambda e: self._toggle_popover(popover),
             ),
             popover=self._info_popover_content(item, run),
