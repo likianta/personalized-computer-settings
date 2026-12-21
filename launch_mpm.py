@@ -27,7 +27,7 @@ def main() -> None:
     from marioflet.__main__ import pub
 
     pub(
-        script='mypc_task_manager/mpm_flet.py',
+        script='mypc_task_manager/main.py',
         ignore_dirs='data',
         client_binary_path=_build_root(),
         window_size='1040x1000',

@@ -1,4 +1,4 @@
-"""Where MPM keeps config.yaml and its runtime files (Flet port of mpm_paths.dart)."""
+"""Where MPM keeps its settings and runtime files."""
 
 from __future__ import annotations
 
@@ -7,8 +7,6 @@ import os
 from dataclasses import dataclass
 from pathlib import Path
 
-HOME_DIR_NAME = "mypc_task_manager"
-
 
 @dataclass
 class AppPaths:
@@ -16,31 +14,11 @@ class AppPaths:
 
     @classmethod
     def resolve(cls) -> AppPaths:
-        here = Path(__file__).resolve().parent
-        if (here / "config.yaml").is_file():
-            return cls(here)
-        # Same upward walk as the Flutter version: works when the sources are
-        # started from the repository root instead of this folder.
-        for parent in [here, *here.parents][:10]:
-            nested = parent / HOME_DIR_NAME
-            if (nested / "config.yaml").is_file():
-                return cls(nested)
-            if (parent / "config.yaml").is_file():
-                return cls(parent)
-        return cls(here)
-
-    @property
-    def config_path(self) -> Path:
-        """The Flutter edition's card list; only read to seed the JSON file."""
-        return self.home / "config.yaml"
+        return cls(Path(__file__).resolve().parent)
 
     @property
     def data_dir(self) -> Path:
-        """Everything this edition writes at runtime lives here.
-
-        It sits at the repository root, next to `mypc_task_manager/`, so that
-        the watcher around the app script never sees these files change.
-        """
+        """Runtime files, next to `mypc_task_manager/`."""
         return self.home.parent / "data"
 
     @property

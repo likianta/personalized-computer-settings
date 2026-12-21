@@ -14,8 +14,6 @@ dependencies = [
     "ok-use>=1.3.2",
     "psutil>=7.2.2",
     "pywin32>=311; sys_platform == 'win32'",
-    "streamlit>=1.68.0",
-    "streamlit-canary>=0.5.2a2",
     "watchdog>=6.0.0",
 ]
 
@@ -85,4 +83,3 @@ argsense = { index = "likianta" }
 lk-utils = { index = "likianta" }
 marioflet = { index = "likianta" }
 neoprint = { index = "likianta" }
-streamlit-canary = { index = "likianta" }

@@ -11,13 +11,9 @@
 /data/state.json
 /lib/
 /links/
-/mypc_task_manager/_running_tasks.json
 /mypc_task_manager/app_settings.json
-/mypc_task_manager/runtime.log
-/mypc_task_manager/state.json
 /_temp.vbs
 
-.flutter-plugins-dependencies
 __pycache__/
 
 !**/.gitkeep

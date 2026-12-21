@@ -1,6 +1,6 @@
 """Card process control: cmd.exe spawning, a Windows Job Object, runtime.log.
 
-Port of mpm_process.dart. The lifetime design is the same:
+The lifetime design:
 
 * every spawned `cmd.exe` is put into a job created with
   `JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE`, so closing the window, quitting or
@@ -25,8 +25,8 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any
 
-from mpm_flet_config import ConfigError, TaskItem
-from mpm_flet_paths import AppPaths, AppSettings
+from config import ConfigError, TaskItem
+from paths import AppPaths, AppSettings
 
 _kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
 

@@ -1,9 +1,6 @@
-"""Card store for the Flet edition (JSON, no comment-preserving YAML).
+"""Card store for MPM (JSON, no comment-preserving YAML).
 
-The Flet app keeps its own copy of the card list in
-`data/mypc_task_settings.json`. `config.yaml` stays untouched for the Flutter
-edition: the JSON file is created from it the first time the app runs, and from
-then on only the JSON file is read and written.
+The app keeps its card list in `data/mypc_task_settings.json`.
 """
 
 from __future__ import annotations
@@ -15,9 +12,7 @@ from datetime import datetime
 from enum import Enum
 from typing import Any
 
-import yaml
-
-from mpm_flet_paths import AppPaths
+from paths import AppPaths
 
 ARG_KEY_PATTERN = re.compile(r"^\w+$")
 JSON_VERSION = 1
@@ -148,11 +143,6 @@ def cards_from_json(text: str) -> list[TaskItem]:
     return _cards_from_mapping(doc.get("cards"))
 
 
-def cards_from_yaml(text: str) -> list[TaskItem]:
-    """Reads the Flutter edition's config.yaml (migration only)."""
-    return _cards_from_mapping(yaml.safe_load(text))
-
-
 def cards_to_json(items: list[TaskItem]) -> dict[str, Any]:
     cards: list[dict[str, Any]] = []
     for item in items:
@@ -214,14 +204,11 @@ class ConfigStore:
         return True
 
     def _read_or_migrate(self) -> str:
-        """First run: build the JSON file from config.yaml, then only use JSON."""
+        """Reads the settings file, creating an empty one on first run."""
         settings = self.paths.settings_path
         if settings.exists():
             return read_settings(settings)
-        items: list[TaskItem] = []
-        if self.paths.config_path.exists():
-            items = cards_from_yaml(self.paths.config_path.read_text(encoding="utf-8"))
-        text = dump_json(cards_to_json(items))
+        text = dump_json(cards_to_json([]))
         self.paths.ensure_data_dir()
         write_settings(settings, text)
         return text

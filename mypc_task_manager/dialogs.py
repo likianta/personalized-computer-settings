@@ -1,4 +1,4 @@
-"""Card settings / app settings dialogs (port of mpm_dialogs.dart)."""
+"""Card settings / app settings dialogs."""
 
 from __future__ import annotations
 
@@ -10,12 +10,12 @@ from dataclasses import dataclass
 from typing import Callable
 
 import marioflet as mf
-from mpm_flet_config import ARG_KEY_PATTERN
-from mpm_flet_config import ArgKind
-from mpm_flet_config import CardArg
-from mpm_flet_config import TaskItem
-from mpm_flet_paths import AppPaths
-from mpm_flet_paths import AppSettings
+from config import ARG_KEY_PATTERN
+from config import ArgKind
+from config import CardArg
+from config import TaskItem
+from paths import AppPaths
+from paths import AppSettings
 
 def _themed(control: mf.Control) -> mf.ShadcnTheme:
     """Dialogs render outside the main ShadcnTheme subtree, so re-apply it."""
