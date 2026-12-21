@@ -32,6 +32,8 @@ PRIMARY = mf.LIGHT_COLORS.primary
 # Forui Mist surface color (#F1F3F3); marioflet exposes it as `secondary`
 # (the same value is also shared by `muted` and `accent`).
 SURFACE = mf.LIGHT_COLORS.secondary
+FOREGROUND = mf.LIGHT_COLORS.foreground
+TOOLBAR_HOVER = mf.Colors.with_opacity(0.08, mf.Colors.BLACK)
 CARD_MIN_WIDTH = 300
 POLL_INTERVAL = 0.7
 
@@ -220,6 +222,7 @@ class MpmApp:
                         leading=mf.LucideIcons.REFRESH_CW,
                         variant=mf.ButtonVariant.GHOST,
                         size=mf.ButtonSize.SM,
+                        hover_bgcolor=TOOLBAR_HOVER,
                         on_click=lambda e: self.reload_settings(),
                     ),
                     mf.Button(
@@ -228,6 +231,7 @@ class MpmApp:
                         leading=mf.LucideIcons.FOLDER_OPEN,
                         variant=mf.ButtonVariant.GHOST,
                         size=mf.ButtonSize.SM,
+                        hover_bgcolor=TOOLBAR_HOVER,
                         on_click=lambda e: self.open_data_file(),
                     ),
                     mf.IconButton(
@@ -235,6 +239,7 @@ class MpmApp:
                         icon=mf.LucideIcons.SETTINGS,
                         variant=mf.ButtonVariant.GHOST,
                         icon_size=mf.ICON_SIZE_SM,
+                        hover_bgcolor=TOOLBAR_HOVER,
                         on_click=lambda e: self.open_settings(),
                     ),
                 ],
@@ -277,7 +282,7 @@ class MpmApp:
                 self._build_card(item, run, error, card_width)
             )
             column_heights[index] += (
-                self._estimate_card_height(item, run, error) + mf.SPACE_3
+                self._estimate_card_height(item, error) + mf.SPACE_3
             )
         self.cards_column.controls = [
             mf.Row(
@@ -332,10 +337,10 @@ class MpmApp:
 
     @staticmethod
     def _estimate_card_height(
-        item: TaskItem, run: CardRun | None, error: str | None
+        item: TaskItem, error: str | None
     ) -> float:
         height = 120.0
-        if run is not None or error is not None:
+        if error is not None:
             height += 24.0
         for arg in item.args:
             height += 40.0 if arg.kind is ArgKind.TOGGLE else 68.0
@@ -380,7 +385,7 @@ class MpmApp:
                 alignment=mf.MainAxisAlignment.SPACE_BETWEEN,
             )
         ]
-        meta = self._meta(run, error)
+        meta = self._meta(error)
         if meta is not None:
             body.append(meta)
         body.extend(self._arg_tuners(item))
@@ -388,11 +393,14 @@ class MpmApp:
             mf.Row(
                 [
                     self._run_button(item, running),
+                    self._info_control(item, run),
                     mf.IconButton(
                         key=f"settings:{item.name}",
                         icon=mf.LucideIcons.SETTINGS,
                         variant=mf.ButtonVariant.OUTLINE,
                         icon_size=mf.ICON_SIZE_SM,
+                        color=FOREGROUND,
+                        hover_color=FOREGROUND,
                         on_click=lambda e, item=item: (
                             self.open_card_settings(item)
                         ),
@@ -539,7 +547,7 @@ class MpmApp:
             on_click=lambda e, item=item: self.run_card(item),
         )
 
-    def _meta(self, run: CardRun | None, error: str | None) -> mf.Control | None:
+    def _meta(self, error: str | None) -> mf.Control | None:
         if error is not None:
             return mf.Row(
                 [
@@ -559,15 +567,99 @@ class MpmApp:
                 ],
                 spacing=mf.SPACE_1,
             )
-        if run is None:
-            return None
-        text = f"since {_hhmm(run.started_at)} · pid {run.pid_text}"
-        return mf.Text(
-            text,
-            size=mf.FONT_SIZE_XS,
-            color=MUTED,
-            max_lines=1,
-            overflow=mf.TextOverflow.ELLIPSIS,
+        return None
+
+    def _info_control(
+        self, item: TaskItem, run: CardRun | None
+    ) -> mf.Control:
+        popover: mf.Popover
+        popover = mf.Popover(
+            key=f"info-popover:{item.name}",
+            content=mf.IconButton(
+                key=f"info:{item.name}",
+                icon=mf.LucideIcons.INFO,
+                variant=mf.ButtonVariant.OUTLINE,
+                icon_size=mf.ICON_SIZE_SM,
+                color=FOREGROUND,
+                hover_color=FOREGROUND,
+                on_click=lambda e: self._toggle_popover(popover),
+            ),
+            popover=self._info_popover_content(item, run),
+        )
+        return popover
+
+    def _toggle_popover(self, popover: mf.Popover) -> None:
+        popover.open = not popover.open
+        popover.update()
+
+    def _preview_commands(self, item: TaskItem) -> str:
+        args = item.arg_values
+        lines: list[str] = []
+        for raw in item.cmds:
+            try:
+                lines.append(self.procs.expand(raw, args).strip())
+            except Exception as exc:  # noqa: BLE001 - shown in preview
+                lines.append(raw)
+                lines.append(f"! {exc}")
+        return "\n".join(lines) if lines else "(no commands)"
+
+    def _preview_cwd(self, item: TaskItem) -> str:
+        if not item.cwd:
+            return "—"
+        try:
+            return self.procs.expand(item.cwd, item.arg_values).strip()
+        except Exception:  # noqa: BLE001 - keep the raw value visible
+            return item.cwd
+
+    def _info_popover_content(
+        self, item: TaskItem, run: CardRun | None
+    ) -> mf.Control:
+        since_text = _hhmm(run.started_at) if run is not None else "—"
+        pid_text = run.pid_text if run is not None else "—"
+        return mf.Container(
+            width=360,
+            content=mf.Column(
+                [
+                    mf.Textarea(
+                        key=f"info:commands:{item.name}",
+                        label="Preview commands",
+                        value=self._preview_commands(item),
+                        read_only=True,
+                        mono=True,
+                        resizable=False,
+                        min_height=84,
+                        max_height=180,
+                    ),
+                    mf.Input(
+                        key=f"info:cwd:{item.name}",
+                        label="Working directory",
+                        value=self._preview_cwd(item),
+                        read_only=True,
+                    ),
+                    mf.Row(
+                        [
+                            mf.Input(
+                                key=f"info:since:{item.name}",
+                                label="Run since",
+                                value=since_text,
+                                read_only=True,
+                                expand=True,
+                            ),
+                            mf.Input(
+                                key=f"info:pid:{item.name}",
+                                label="PID",
+                                value=pid_text,
+                                read_only=True,
+                                expand=True,
+                            ),
+                        ],
+                        spacing=mf.SPACE_2,
+                    ),
+                ],
+                spacing=mf.SPACE_2,
+                tight=True,
+                horizontal_alignment=mf.CrossAxisAlignment.STRETCH,
+            ),
         )
 
     # --------------------------------------------------------------- actions

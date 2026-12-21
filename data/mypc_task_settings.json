@@ -52,6 +52,16 @@
       "cwd": "<likianta>/workspace/dev.master.likianta/markdown-toolset"
     },
     {
+      "name": "Reverse Proxy 2131",
+      "args": {
+        "port": 2131
+      },
+      "cmd": [
+        "<python> src/dev_dist/proxy.py $port"
+      ],
+      "cwd": "<likianta>/workspace/dev.master.likianta/likianta-domain"
+    },
+    {
       "name": "RTMP Server",
       "args": {
         "port": 2014
@@ -92,23 +102,16 @@
       "cwd": "<likianta>/workspace/dev.master.likianta/pyproject-manager"
     },
     {
-      "name": "Temp Share Anything (Localhost)",
+      "name": "Temp Share Anything",
       "args": {
         "port": 2007,
-        "dir": "<likianta>/temp/2026-12"
+        "bore_secret": "",
+        "dir": "C:/Likianta/temp/2026-12"
       },
       "cmd": [
-        "dufs -A -p $port $dir"
-      ]
-    },
-    {
-      "name": "Temp Share to Public",
-      "args": {
-        "port": 2007
-      },
-      "cmd": [
-        "<bore> -p $port $port"
-      ]
+        "<python> src/temp_share/main.py $port -s $bore_secret $dir"
+      ],
+      "cwd": "<likianta>/workspace/dev.master.likianta/likianta-domain"
     },
     {
       "name": "TeslaMate",
